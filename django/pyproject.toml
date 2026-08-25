@@ -1,3 +1,53 @@
+[project]
+name = "cohiva"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "appy>=1.0.19",
+    "caldav>=1.4.0",
+    "celery[redis]>=5.5.3",
+    "coverage>=7.8.0",
+    "createsend>=9.1.4",
+    "dj-rest-auth>=7.0.1",
+    "django>=5.2.0",
+    "django-altcha>=1.0.0",
+    "django-cors-headers>=4.7.0",
+    "django-crispy-forms>=2.4",
+    "django-datetime-widget>=0.9.3",
+    "django-email-obfuscator>=0.1.5",
+    "django-filer>=3.4.4",
+    "django-oauth-toolkit>=3.3.0",
+    "django-select2-forms>=3.1.0",
+    "django-tables2>=2.7.5",
+    "django-unfold>=0.78.1",
+    "djangorestframework>=3.16.1",
+    "djangosaml2idp>=0.7.2",
+    "djlint>=1.36.4",
+    "gunicorn>=22.0.0",
+    "html2text>=2025.4.15",
+    "json-with-comments>=1.2.10",
+    "kaleido>=0.2.1",
+    "mailmanclient>=3.3.5",
+    "matplotlib>=3.10.6",
+    "mysqlclient>=2.2.7",
+    "openpyxl>=3.1.5",
+    "piecash>=1.2.1",
+    "plotly<6.1",
+    "pycountry>=24.6.1",
+    "pylint>=3.3.8",
+    "pypdf>=6.13.3",
+    "qrbill>=1.1.0",
+    "requests-oauthlib>=2.0.0",
+    "rocketchat-api>=1.35.1",
+    "ruff>=0.12.10",
+    "vdirsyncer>=0.19.3",
+    "wagtail>=6.3,<7.1",
+    "wagtailmenus>=4.0.4",
+    "whitenoise>=6.6.0",
+]
+
 [tool.ruff]
 line-length = 99
 lint.select = [
@@ -72,4 +122,3 @@ max_line_length = 99
 preserve_blank_lines = true
 format_css = true
 format_js = true
-
