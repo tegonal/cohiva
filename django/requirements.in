@@ -96,9 +96,4 @@ whitenoise
 coverage
 django-test-migrations
 
-## For development
-ruff
-pylint
-djlint
-
 #EOF
