@@ -4,16 +4,24 @@ import django.db.models.deletion
 from django.db import migrations, models
 
 import report.models
+from report.nk.cost.vewa import NkCostVEWACategories
+from report.nk.cost_config import get_report_item_config
 
 
 # Populate new models/fields
 def populate_data(apps, schema_editor):
-    ReportInputField = apps.get_model("report", "ReportInputField")
     Report = apps.get_model("report", "Report")
     ReportConfiguration = apps.get_model("report", "ReportConfiguration")
-    ReportItemConfiguration = apps.get_model("report", "ReportItemConfiguration")
-    ReportItem = apps.get_model("report", "ReportItem")
-    ReportInputData = apps.get_model("report", "ReportInputData")
+    apps.get_model("report", "ReportItemConfiguration")
+    apps.get_model("report", "ReportItem")
+    ReportInputField = apps.get_model("report", "ReportInputField")
+    apps.get_model("report", "ReportInputData")
+
+    if Report.objects.count() == 0:
+        print("Nothing to migrate")
+        return
+
+    old_input_field_ids = ReportInputField.objects.all().values_list("id", flat=True)
 
     # Create report_configuration and link to reports + reportitemconfigurations
     config = ReportConfiguration.objects.create(
@@ -23,41 +31,420 @@ def populate_data(apps, schema_editor):
         obj.report_configuration = config
         obj.save(update_fields=["report_configuration"])
 
-        # Create reportitem per report and link it to report
-        item = ReportItem.objects.create(
-            name=f"Migriert von Report mit ID {obj.id}", report=obj, item_category="BaseSettings"
+        migrate_nk_report(apps, config, obj)
+        # # Create reportitem per report and link it to report
+        # item = ReportItem.objects.create(
+        #     name=f"Migriert von Report mit ID {obj.id}", report=obj, item_category="BaseSettings"
+        # )
+        #
+        # # Link reportinputdata to reportitem
+        # for input in ReportInputData.objects.filter(report=obj):
+        #     input.item = item
+        #     input.save(update_fields=["item"])
+
+    # # Create reportitemconfiguration and link it to report_configuration
+    # item_config = ReportItemConfiguration.objects.create(
+    #     name="Migrierte alte Konfiguration [Element]",
+    #     report_configuration=config,
+    #     item_category="BaseSettings",
+    # )
+    #
+    # # Link reportinputfields to item_configuration
+    # for obj in ReportInputField.objects.all():
+    #     obj.item_configuration = item_config
+
+    ## TODO: Remove only unneeded old data...
+    print(
+        f"Deleting {len(old_input_field_ids)} old input fields: {', '.join(old_input_field_ids)}"
+    )
+    ReportInputField.objects.filter(id__in=old_input_field_ids).delete()
+
+
+def _add_report_item(apps, report_config, report_obj, name, category, bezeichnung=None):
+    ReportItemConfiguration = apps.get_model("report", "ReportItemConfiguration")
+    ReportItem = apps.get_model("report", "ReportItem")
+    if bezeichnung is None:
+        bezeichnung = name
+    item_config, item_config_created = ReportItemConfiguration.objects.get_or_create(
+        name=name, item_category=category, report_configuration=report_config
+    )
+    if item_config_created:
+        _create_input_fields(apps, item_config)
+
+    item = ReportItem.objects.create(name=bezeichnung, item_category=category, report=report_obj)
+    return [item, item_config]
+
+
+def _create_input_fields(apps, item_config):
+    ReportInputField = apps.get_model("report", "ReportInputField")
+    configuration = None
+    for item in get_report_item_config():
+        if item.config and item.config["config"]:
+            if item.config["name"] == item_config.item_category:
+                configuration = item.config
+                break
+
+    if configuration and configuration.get("config"):
+        for field in configuration.get("config").get_fields():
+            if field.key not in ("class", "name", "bezeichnung"):
+                default_val = configuration.get(field.key)
+                if default_val is None:
+                    default_val = ""
+                ReportInputField.objects.create(
+                    name=field.key,
+                    description=str(field),
+                    item_configuration=item_config,
+                    field_type=report.models._match_CostConfigFieldTypes_with_REPORT_FIELDTYPE_CHOICES_values(
+                        field.type
+                    ),
+                    show=field.show,
+                    value_default=default_val,
+                )
+
+
+def _add_input(apps, report_obj, item, name, data):
+    ReportInputField = apps.get_model("report", "ReportInputField")
+    ReportInputData = apps.get_model("report", "ReportInputData")
+    input_field = ReportInputField.objects.get(name=name, item_configuration=item[1])
+    print(f"Add input field {item[1]}: {name} [{input_field.field_type}]")
+    migrated_input_data = report_obj.migrated_input_data
+    if isinstance(data, str) and data.startswith("__"):
+        # Take existing input field
+        data_key = data[2:]
+        try:
+            input_data = ReportInputData.objects.get(name__name=data_key, report=report_obj)
+            input_data.name = input_field
+            input_data.field_type = input_field.field_type
+            input_data.item = item[0]
+            input_data.save()
+            migrated_input_data[data_key] = input_data
+        except ReportInputData.DoesNotExist:
+            if data_key in migrated_input_data:
+                print(f"Duplicating input data: {data_key}")
+                input_data = migrated_input_data[data_key]
+                # We need a duplicated input data object
+                ReportInputData.objects.create(
+                    name=input_field,
+                    report=report_obj,
+                    field_type=input_field.field_type,
+                    item=item[0],
+                    value=input_data.value,
+                )
+            else:
+                print(
+                    f"WARNING: ReportInputData {data_key} not found for report {report_obj.id} [{report_obj.name}]. Adding MISSING value."
+                )
+                ReportInputData.objects.create(
+                    name=input_field,
+                    report=report_obj,
+                    field_type=input_field.field_type,
+                    item=item[0],
+                    value=f"MISSING: {data_key}",
+                )
+    else:
+        ReportInputData.objects.create(
+            name=input_field,
+            report=report_obj,
+            field_type=input_field.field_type,
+            item=item[0],
+            value=data,
         )
 
-        # Link reportinputdata to reportitem
-        for input in ReportInputData.objects.filter(report=obj):
-            input.item = item
-            input.save(update_fields=["item"])
 
-    # Create reportitemconfiguration and link it to report_configuration
-    item_config = ReportItemConfiguration.objects.create(
-        name="Migrierte alte Konfiguration [Element]",
-        report_configuration=config,
-        item_category="BaseSettings",
+def migrate_nk_report(apps, report_config, report_obj):
+    report_obj.migrated_input_data = {}
+    # Base settings of the report
+    item = _add_report_item(apps, report_config, report_obj, "Grundkonfiguration", "BaseSettings")
+    _add_input(apps, report_obj, item, "Startjahr", "__Startjahr")
+    _add_input(
+        apps, report_obj, item, "Ausgabe:LimitiereVertragsIDs", "__Ausgabe:LimitiereVertragsIDs"
+    )
+    _add_input(apps, report_obj, item, "Vorperiode:Bezeichnung", "__Vorperiode:Bezeichnung")
+    _add_input(apps, report_obj, item, "Vorperiode:Datei", "__Vorperiode:Datei")
+    _add_input(apps, report_obj, item, "Ausgabe:QR-Rechnungen", "__Ausgabe:QR-Rechnungen")
+    _add_input(apps, report_obj, item, "Ausgabe:Plots", "__Ausgabe:Plots")
+    _add_input(apps, report_obj, item, "Vorlage:Abrechnung", "__Vorlage:Abrechnung")
+    _add_input(apps, report_obj, item, "Vorlage:EmpfehlungAkonto", "__Vorlage:EmpfehlungAkonto")
+
+    item = _add_report_item(
+        apps,
+        report_config,
+        report_obj,
+        "Hauswartung_ServiceHeizungLüftung",
+        "Standard",
+        "Hauswartung (Service, Heizung, Lüftung)",
+    )
+    _add_input(apps, report_obj, item, "billing_group", "Hauswartung, Service Heizung/Lüftung")
+    _add_input(apps, report_obj, item, "Betrag", "__Kosten:Hauswartung_ServiceHeizungLüftung")
+
+    item = _add_report_item(apps, report_config, report_obj, "Reinigung", "Standard")
+    _add_input(apps, report_obj, item, "section_weights", "reinigung")
+    _add_input(apps, report_obj, item, "Betrag", "__Kosten:Reinigung")
+
+    item = _add_report_item(
+        apps,
+        report_config,
+        report_obj,
+        "Umgebung_Siedlung",
+        "Standard",
+        "Umgebung/Siedlungspflege",
+    )
+    _add_input(apps, report_obj, item, "billing_group", "Siedlung/Umgebungspflege")
+    _add_input(apps, report_obj, item, "Betrag", "__Kosten:Umgebung_Siedlung")
+
+    item = _add_report_item(
+        apps,
+        report_config,
+        report_obj,
+        "Betriebskosten_Gemeinschaft",
+        "Standard",
+        "Betriebskosten Gemeinschaftsanlagen",
+    )
+    _add_input(apps, report_obj, item, "billing_group", "Betriebskosten Gemeinschaftsanlagen")
+    _add_input(apps, report_obj, item, "Betrag", "__Kosten:Betriebskosten_Gemeinschaft")
+
+    item = _add_report_item(apps, report_config, report_obj, "Winterdienst", "Standard")
+    _add_input(apps, report_obj, item, "Betrag", "__Kosten:Winterdienst")
+
+    item = _add_report_item(apps, report_config, report_obj, "Lift", "Standard")
+    _add_input(apps, report_obj, item, "Betrag", "__Kosten:Lift")
+
+    item = _add_report_item(
+        apps, report_config, report_obj, "Kehrichtgebuehren", "Standard", "Kehrichtgebühren"
+    )
+    _add_input(apps, report_obj, item, "billing_group", "Kehrichtgebühren")
+    _add_input(apps, report_obj, item, "Betrag", "__Kosten:Kehrichtgebuehren")
+
+    item = _add_report_item(
+        apps,
+        report_config,
+        report_obj,
+        "Fernwaerme_Warmwasser",
+        "VEWA-MonthlyEGON",
+        "Fernwärme: Warmwasser",
+    )
+    # "config": NkVEWACostConfig, => NkVEWACostConfigMonthlyEGON
+    _add_input(apps, report_obj, item, "billing_group", "Wärmekosten")
+    _add_input(apps, report_obj, item, "vewa_category", NkCostVEWACategories.HEAT_WATER.value)
+    _add_input(apps, report_obj, item, "base_cost_factor", 0.3)
+    _add_input(apps, report_obj, item, "exclude_zero_usage_units", True)
+    _add_input(apps, report_obj, item, "common_cost_section_weights", "wasser_allgemein")
+    # Cost/Measurement data
+    _add_input(apps, report_obj, item, "Liegenschaft_file", "__Messdaten:Liegenschaft")
+    _add_input(apps, report_obj, item, "Liegenschaft_file_headers_month", "Monat")
+    _add_input(apps, report_obj, item, "Liegenschaft_file_headers_Kosten", "Fernwaerme_Warmwasser")
+    _add_input(apps, report_obj, item, "Mietobjekte_file", "__Messdaten:Mieteinheiten")
+    _add_input(apps, report_obj, item, "Mietobjekte_file_prefix", "egon_Waerme")
+    _add_input(apps, report_obj, item, "Mietobjekte_file_headers_rental_unit", "Gebäudeeinheit")
+    _add_input(
+        apps, report_obj, item, "Mietobjekte_file_headers_time_period", "Mieter Abrechnungsperiode"
+    )
+    _add_input(
+        apps,
+        report_obj,
+        item,
+        "Mietobjekte_file_headers_Verbrauch",
+        "Warmwasser Verbrauch (Kubikmeter)",
     )
 
-    # Link reportinputfields to item_configuration
-    for obj in ReportInputField.objects.all():
-        obj.item_configuration = item_config
+    item = _add_report_item(
+        apps,
+        report_config,
+        report_obj,
+        "Fernwaerme_Fussboden",
+        "VEWA-MonthlyEGON",
+        "Fernwärme: Fussbodenheizung",
+    )
+    # "config": NkVEWACostConfig, => NkVEWACostConfigMonthlyEGON
+    _add_input(apps, report_obj, item, "billing_group", "Wärmekosten")
+    _add_input(apps, report_obj, item, "vewa_category", NkCostVEWACategories.HEAT_HEATING.value)
+    _add_input(apps, report_obj, item, "base_cost_factor", 0.3)
+    _add_input(apps, report_obj, item, "exclude_zero_usage_units", False)
+    _add_input(apps, report_obj, item, "section_weights", "nur_wohnen")
+    _add_input(apps, report_obj, item, "object_weights", "volume")
+    # _add_input(apps, report_obj, item, "common_cost_section_weights", "wasser_allgemein")
+    # Cost/Measurement data
+    _add_input(apps, report_obj, item, "Liegenschaft_file", "__Messdaten:Liegenschaft")
+    _add_input(apps, report_obj, item, "Liegenschaft_file_headers_month", "Monat")
+    _add_input(apps, report_obj, item, "Liegenschaft_file_headers_Kosten", "Fernwaerme_Fussboden")
+    _add_input(apps, report_obj, item, "Mietobjekte_file", "__Messdaten:Mieteinheiten")
+    _add_input(apps, report_obj, item, "Mietobjekte_file_prefix", "egon_Waerme")
+    _add_input(apps, report_obj, item, "Mietobjekte_file_headers_rental_unit", "Gebäudeeinheit")
+    _add_input(
+        apps, report_obj, item, "Mietobjekte_file_headers_time_period", "Mieter Abrechnungsperiode"
+    )
+    _add_input(
+        apps, report_obj, item, "Mietobjekte_file_headers_Verbrauch", "Wärmeverbrauch (kWh)"
+    )
+
+    item = _add_report_item(
+        apps,
+        report_config,
+        report_obj,
+        "Fernwaerme_Radiatoren",
+        "VEWA-Monthly",
+        "Fernwärme: Radiatoren",
+    )
+    # "config": NkVEWACostConfig, => NkVEWACostConfigMonthly
+    _add_input(apps, report_obj, item, "billing_group", "Wärmekosten")
+    _add_input(apps, report_obj, item, "vewa_category", NkCostVEWACategories.HEAT_HEATING.value)
+    # _add_input(apps, report_obj, item, "base_cost_factor", 0.3)
+    # _add_input(apps, report_obj, item, "exclude_zero_usage_units", False)
+    _add_input(apps, report_obj, item, "section_weights", "radiatoren")
+    _add_input(apps, report_obj, item, "object_weights", "volume")
+    # _add_input(apps, report_obj, item, "common_cost_section_weights", "wasser_allgemein")
+    # Cost/Measurement data
+    _add_input(apps, report_obj, item, "Liegenschaft_file", "__Messdaten:Liegenschaft")
+    _add_input(apps, report_obj, item, "Liegenschaft_file_headers_month", "Monat")
+    _add_input(apps, report_obj, item, "Liegenschaft_file_headers_Kosten", "Fernwaerme_Radiatoren")
+
+    item = _add_report_item(
+        apps,
+        report_config,
+        report_obj,
+        "Fernwaerme_Lueftung",
+        "VEWA-Monthly",
+        "Fernwärme: Lüftung",
+    )
+    # "config": NkVEWACostConfig, => NkVEWACostConfigMonthly
+    _add_input(apps, report_obj, item, "billing_group", "Wärmekosten")
+    _add_input(apps, report_obj, item, "vewa_category", NkCostVEWACategories.HEAT_HEATING.value)
+    # _add_input(apps, report_obj, item, "base_cost_factor", 0.3)
+    # _add_input(apps, report_obj, item, "exclude_zero_usage_units", False)
+    _add_input(apps, report_obj, item, "section_weights", "lueftung")
+    _add_input(apps, report_obj, item, "object_weights", "volume")
+    # _add_input(apps, report_obj, item, "common_cost_section_weights", "wasser_allgemein")
+    # Cost/Measurement data
+    _add_input(apps, report_obj, item, "Liegenschaft_file", "__Messdaten:Liegenschaft")
+    _add_input(apps, report_obj, item, "Liegenschaft_file_headers_month", "Monat")
+    _add_input(apps, report_obj, item, "Liegenschaft_file_headers_Kosten", "Fernwaerme_Lueftung")
+
+    item = _add_report_item(
+        apps, report_config, report_obj, "Wasser_Abwasser", "VEWA-AnnualEGON", "Wasser/Abwasser"
+    )
+    # "config": NkVEWACostConfig, => NkVEWACostConfigAnnualEGON
+    _add_input(apps, report_obj, item, "billing_group", "Wasserkosten")
+    _add_input(apps, report_obj, item, "vewa_category", NkCostVEWACategories.WATER_GENERAL.value)
+    _add_input(apps, report_obj, item, "base_cost_factor", 0.3)
+    _add_input(apps, report_obj, item, "exclude_zero_usage_units", False)
+    # _add_input(apps, report_obj, item, "section_weights", "nur_wohnen")
+    # _add_input(apps, report_obj, item, "object_weights", "volume")
+    _add_input(apps, report_obj, item, "common_cost_section_weights", "wasser_allgemein")
+    # Cost/Measurement data
+    _add_input(apps, report_obj, item, "Betrag", "__Kosten:Wasser_Abwasser")
+    _add_input(apps, report_obj, item, "Liegenschaft_usage_value", "__Messdaten:Wasserverbrauch")
+    _add_input(apps, report_obj, item, "Mietobjekte_file", "__Messdaten:Mieteinheiten")
+    _add_input(apps, report_obj, item, "Mietobjekte_file_prefix", "egon_Waerme")
+    _add_input(apps, report_obj, item, "Mietobjekte_file_headers_rental_unit", "Gebäudeeinheit")
+    _add_input(
+        apps, report_obj, item, "Mietobjekte_file_headers_time_period", "Mieter Abrechnungsperiode"
+    )
+    _add_input(
+        apps,
+        report_obj,
+        item,
+        "Mietobjekte_file_headers_Verbrauch",
+        "Warmwasser Verbrauch (Kubikmeter)",
+    )
+
+    item = _add_report_item(
+        apps, report_config, report_obj, "Strom_Total", "ZEV_Stromallmend", "Stromkosten"
+    )
+    # "config": NkVEWACostConfig, => NkZEVStromallmendCostConfig
+    _add_input(apps, report_obj, item, "billing_group", "Stromkosten")
+    _add_input(apps, report_obj, item, "tarif_eigenstrom", "__Strom:Tarif:Eigenstrom")
+    _add_input(
+        apps,
+        report_obj,
+        item,
+        "tarif_einspeiseverguetung",
+        "__Strom:Tarif:Einspeisevergütung",
+    )
+    _add_input(apps, report_obj, item, "tarif_hkn", "__Strom:Tarif:HKN")
+    _add_input(apps, report_obj, item, "tarif_korrekturen", "__Strom:Tarif:Korrekturen")
+    _add_input(apps, report_obj, item, "korrekturen", "__Strom:Korrekturen")
+    # _add_input(apps, report_obj, item, "section_weights", "nur_wohnen")
+    # _add_input(apps, report_obj, item, "object_weights", "volume")
+    # _add_input(apps, report_obj, item, "common_cost_section_weights", "wasser_allgemein")
+    # Cost/Measurement data
+    _add_input(apps, report_obj, item, "Liegenschaft_file", "__Messdaten:Liegenschaft")
+    _add_input(apps, report_obj, item, "Liegenschaft_file_headers_month", "Monat")
+    _add_input(
+        apps, report_obj, item, "Liegenschaft_file_headers_strom_bezug_zev", "Strom_kwh_egon"
+    )
+    _add_input(
+        apps,
+        report_obj,
+        item,
+        "Liegenschaft_file_headers_strom_ruecklieferung_ew",
+        "Strom_kwh_ruecklieferung",
+    )
+    _add_input(apps, report_obj, item, "Mietobjekte_file", "__Messdaten:Mieteinheiten")
+    _add_input(apps, report_obj, item, "Mietobjekte_file_prefix", "egon_Strom")
+    _add_input(apps, report_obj, item, "Mietobjekte_file_headers_rental_unit", "Gebäudeeinheit")
+    _add_input(
+        apps, report_obj, item, "Mietobjekte_file_headers_time_period", "Mieter Abrechnungsperiode"
+    )
+    _add_input(
+        apps,
+        report_obj,
+        item,
+        "Mietobjekte_file_headers_strom_ew_nieder",
+        "Strombezug Niedertarif(kWh)",
+    )
+    _add_input(
+        apps,
+        report_obj,
+        item,
+        "Mietobjekte_file_headers_strom_ew_hoch",
+        "Strombezug Hochtarif EW (kWh)",
+    )
+    _add_input(apps, report_obj, item, "Mietobjekte_file_headers_strom_solar", "Solarstrom (kWh)")
+    _add_input(
+        apps,
+        report_obj,
+        item,
+        "Mietobjekte_file_headers_chf_netz_nieder",
+        "Strombezug Niedertarif(CHF)",
+    )
+    _add_input(
+        apps, report_obj, item, "Mietobjekte_file_headers_chf_netz_hoch", "Strombezug EW (CHF)"
+    )
+
+    item = _add_report_item(
+        apps, report_config, report_obj, "Serviceabo Energiemessung", "Standard"
+    )
+    _add_input(apps, report_obj, item, "Betrag", "__Kosten:Serviceabo Energiemessung")
+
+    item = _add_report_item(apps, report_config, report_obj, "Internet/WLAN", "PerRentalUnit")
+    _add_input(apps, report_obj, item, "fee_per_unit", "__Internet:Tarif:ProWohnung")
+    _add_input(apps, report_obj, item, "fee_per_person", "__Internet:Tarif:ProPerson")
+    _add_input(apps, report_obj, item, "fixed_fees", "__Internet:Tarif:Fix")
+    # _add_input(apps, report_obj, item, "fixed_fees", '{ "204": 0 }')
+
+    item = _add_report_item(
+        apps, report_config, report_obj, "Verwaltungsaufwand", "Verwaltungsaufwand"
+    )
+    _add_input(apps, report_obj, item, "adminfee_percentage", "__Verwaltungsaufwand:Faktor")
 
 
 def populate_data_reverse(apps, schema_editor):
-    ReportType = apps.get_model("report", "ReportType")
-    report_type = ReportType.objects.first()
-    if not report_type:
-        report_type = ReportType.objects.create(name="Nebenkostenabrechnung")
-    Report = apps.get_model("report", "Report")
-    for obj in Report.objects.filter(report_type_OLD__isnull=True):
-        obj.report_type_OLD = report_type
-        obj.save(update_fields=["report_type_OLD"])
-    ReportInputField = apps.get_model("report", "ReportInputField")
-    for obj in ReportInputField.objects.filter(report_type_OLD__isnull=True):
-        obj.report_type_OLD = report_type
-        obj.save(update_fields=["report_type_OLD"])
+    print("TODO: Skipping reverse migration")
+
+
+#    ReportType = apps.get_model("report", "ReportType")
+#    report_type = ReportType.objects.first()
+#    if not report_type:
+#        report_type = ReportType.objects.create(name="Nebenkostenabrechnung")
+#    Report = apps.get_model("report", "Report")
+#    for obj in Report.objects.filter(report_type_OLD__isnull=True):
+#        obj.report_type_OLD = report_type
+#        obj.save(update_fields=["report_type_OLD"])
+#    ReportInputField = apps.get_model("report", "ReportInputField")
+#    for obj in ReportInputField.objects.filter(report_type_OLD__isnull=True):
+#        obj.report_type_OLD = report_type
+#        obj.name = f"{obj.name}_{obj.id}"
+#        obj.save(update_fields=["name", "report_type_OLD"])
 
 
 class Migration(migrations.Migration):
