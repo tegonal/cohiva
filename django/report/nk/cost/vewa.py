@@ -462,3 +462,14 @@ class NkCostVEWA(NkCommonCostMixin, NkMeasurementDataMixin, NkTotalCost):
             raise ValueError(
                 _("Invalid VEWA category: {category}").format(category=self.vewa_category)
             )
+
+    def to_json(self):
+        data = super().to_json()
+        data["base_cost_factor"] = self.base_cost_factor
+        data["vewa_category"] = (
+            self.vewa_category.value
+            if isinstance(self.vewa_category, NkCostVEWACategories)
+            else self.vewa_category
+        )
+        data["exclude_zero_usage_units"] = self.exclude_zero_usage_units
+        return data

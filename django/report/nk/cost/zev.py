@@ -373,3 +373,14 @@ class NkCostZEVStromallmend(NkCommonCostMixin, NkMeasurementDataMixin, NkCost):
                     raise ValueError(
                         _("Unknown rate for correction: {tarif}").format(tarif=korr.get("tarif"))
                     )
+
+    def to_json(self):
+        data = super().to_json()
+        data["strom_data"] = self._strom_data
+        data["building_totals"] = self._building_totals
+        data["tarif_eigenstrom"] = self.tarif_eigenstrom
+        data["tarif_einspeiseverguetung"] = self.tarif_einspeiseverguetung
+        data["tarif_hkn"] = self.tarif_hkn
+        data["tarif_korrektur"] = self.tarif_korrektur
+        data["korrekturen"] = self.korrekturen
+        return data

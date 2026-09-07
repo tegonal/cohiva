@@ -45,3 +45,8 @@ class NkAdminFeeCost(NkCost):
         # self.rental_unit_values[ru.id][NkCostValueType.COST].amount = sum(monthly_amounts)
         # print(f"Fees for {ru.name} {total_costs} -> {self.fee_percentage / 100 * total_costs}")
         return self.fee_percentage / 100 * total_costs
+
+    def to_json(self):
+        data = super().to_json()
+        data["fee_percentage"] = self.fee_percentage
+        return data

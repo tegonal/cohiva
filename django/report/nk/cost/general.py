@@ -55,6 +55,12 @@ class NkTotalCost(NkCost):
             ru.get_weight(self.rental_unit_usage) / self.generator.num_months
         ] * self.generator.num_months
 
+    def to_json(self):
+        data = super().to_json()
+        data["rental_unit_usage"] = self.rental_unit_usage
+        data["total_amount"] = self._total_amount
+        return data
+
     def get_assigned_usage(
         self, contract: "NkContract", rental_unit: "NkRentalUnit | None" = None
     ):
@@ -106,6 +112,13 @@ class NkTotalEnergyCost(NkCost):
         self.usage_cost_object_weights = None
         self.add_value_type(NkCostValueType.USAGE, "Verbrauch", "kWh")
 
+    def to_json(self):
+        data = super().to_json()
+        data["base_cost_factor"] = self.base_cost_factor
+        data["base_cost_object_weights"] = self.base_cost_object_weights
+        data["usage_cost_object_weights"] = self.usage_cost_object_weights
+        return data
+
 
 class NkPerRentalUnitCost(NkCost):
     """Costs calculated individually per rental unit based on per-unit and per-person fees.
@@ -154,3 +167,10 @@ class NkPerRentalUnitCost(NkCost):
     def split_costs(self):
         self._calculate_weights()
         self._aggregate_monthly_amounts()
+
+    def to_json(self):
+        data = super().to_json()
+        data["fee_per_unit"] = self.fee_per_unit
+        data["fee_per_person"] = self.fee_per_person
+        data["fixed_fees"] = self.fixed_fees
+        return data

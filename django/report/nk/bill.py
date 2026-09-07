@@ -40,6 +40,7 @@ class NkBill:
         self.akonto_recommendation_qr_filename = None
         self.regenerate_invoice_id = None
         self.virtual_contract_account = self._get_virtual_contract_account()
+        self.rental_units_data = {}
 
     @property
     def dry_run_tag(self):
@@ -109,6 +110,7 @@ class NkBill:
         aggregated_values = {}
         for cost in costs:
             cost.update_context(ru, self.contract, context, aggregated_values)
+        self.rental_units_data[ru.id] = context
         return context
 
     def _create_rental_unit_files(self, context, ru):
@@ -457,3 +459,22 @@ class NkBill:
         elif account and self.contract.rental_units and self.contract.rental_units[0].building:
             account.set_code(building=self.contract.rental_units[0].building)
         return account
+
+    def to_json(self):
+        return {
+            "contract_id": self.contract.id,
+            "billing_date": self.billing_date.isoformat() if self.billing_date else None,
+            "invoice_date": self.invoice_date.isoformat() if self.invoice_date else None,
+            "invoice_id": self.invoice_id,
+            "dry_run": self.dry_run,
+            "output_dir": self.output_dir,
+            "rental_unit_files": self.rental_unit_files,
+            "has_previous_data": self.has_previous_data,
+            "odt_bill_template": self.odt_bill_template,
+            "odt_akonto_recommendation_template": self.odt_akonto_recommendation_template,
+            "output_pdf_filename": self.output_pdf_filename,
+            "akonto_recommendation_pdf_filename": self.akonto_recommendation_pdf_filename,
+            "akonto_recommendation_qr_filename": self.akonto_recommendation_qr_filename,
+            "regenerate_invoice_id": self.regenerate_invoice_id,
+            "rental_units_data": self.rental_units_data,
+        }

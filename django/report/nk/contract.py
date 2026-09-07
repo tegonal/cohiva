@@ -6,6 +6,7 @@ from django.db.models import Q, Sum
 from cohiva.utils.countries import normalize_country_code
 from finance.accounting import Account, AccountKey
 from geno.models import Address, Contract, Invoice, InvoiceCategory
+from report.nk.bill import NkBill
 from report.nk.cost import NkCost
 from report.nk.rental_unit import NkRentalUnit
 
@@ -27,6 +28,7 @@ class NkContract:
         self.rental_units: list[NkRentalUnit] = kwargs.get("rental_units", [])
         self.geno_contract: Contract | None = kwargs.get("geno_contract")
         self.account: Account | None = kwargs.get("account")
+        self.bill: NkBill | None = None
 
         if self.is_virtual:
             self.address = Address.objects.filter(organization=settings.GENO_NAME).first()
@@ -201,3 +203,49 @@ class NkContract:
             nominal_for_unit = self.akonto_nominal_per_rental_unit.get(ru.id, 0.0)
             return nominal_for_unit * self.akonto_paid / self.akonto_nominal
         return 0.0
+
+    def to_json(self):
+        return {
+            "id": self.id,
+            "date_start": self.date_start.isoformat() if self.date_start else None,
+            "date_end": self.date_end.isoformat() if self.date_end else None,
+            "billing_period_start": (
+                self.billing_period_start.isoformat() if self.billing_period_start else None
+            ),
+            "billing_period_end": (
+                self.billing_period_end.isoformat() if self.billing_period_end else None
+            ),
+            "name": self.name,
+            "is_virtual": self.is_virtual,
+            "is_formal": self.is_formal,
+            "akonto_paid": self.akonto_paid,
+            "akonto_nominal_per_rental_unit": self.akonto_nominal_per_rental_unit,
+            "rental_unit_ids": [ru.id for ru in self.rental_units],
+            "geno_contract_id": self.geno_contract.id if self.geno_contract else None,
+            "address": (
+                {
+                    "id": self.address.id,
+                    "organization": self.address.organization,
+                    "name": self.address.name,
+                    "first_name": self.address.first_name,
+                    "street_name": self.address.street_name,
+                    "house_number": self.address.house_number,
+                    "city_zipcode": self.address.city_zipcode,
+                    "city_name": self.address.city_name,
+                    "country": self.address.country,
+                }
+                if self.address
+                else None
+            ),
+            "account": (
+                {
+                    "name": self.account.name,
+                    "prefix": self.account.prefix,
+                    "building_based_cost_center": self.account.building_based_cost_center,
+                    "buiding_based": self.account.building_based,
+                }
+                if self.account
+                else None
+            ),
+            "bill": self.bill.to_json(),
+        }

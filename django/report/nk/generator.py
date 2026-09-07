@@ -99,6 +99,8 @@ class NkReportGenerator(ReportGenerator):
     #    "Liegenschaften": [],
     # }
 
+    EXPORT_VERSION = 1
+
     def __init__(self, report, dry_run, output_root, *args, **kwargs):
         super().__init__(report, *args, **kwargs)
         # self.settings = deepcopy(self.default_settings)
@@ -282,6 +284,7 @@ class NkReportGenerator(ReportGenerator):
                 self.log.append(
                     "Did accounting on server and got QR-Bill: %s" % bill.output_pdf_filename
                 )
+                contract.bill = bill
             except Exception as e:
                 self.log.append(
                     "Konnte Abrechnung für Vertrag %s nicht erstellen: %s: %s"
@@ -319,6 +322,8 @@ class NkReportGenerator(ReportGenerator):
         return ret
 
     def finalize_output(self):
+        if self.save_json_data:
+            self.export_json_data()
         self.text_output("Log", "Rohdaten", "\n".join(self.log))
         self.add_output_to_report()
         # self.delete_temp_files()
@@ -720,6 +725,36 @@ class NkReportGenerator(ReportGenerator):
                 return unit
         raise ValueError(f"Rental unit with name {name} not found")
 
+    def to_json(self):
+        return {
+            "version": self.EXPORT_VERSION,
+            "start_year": self.start_year,
+            "start_month": self.start_month,
+            "num_months": self.num_months,
+            "dates": [
+                {"start": d["start"].isoformat(), "end": d["end"].isoformat()} for d in self.dates
+            ],
+            "costs": [cost.to_json() for cost in self.costs],
+            "rental_units": [ru.to_json() for ru in self.rental_units],
+            "building": (
+                {"id": self.building.id, "name": self.building.name} if self.building else None
+            ),
+            "contracts": [contract.to_json() for contract in self.contracts],
+            "sections": [section.to_json() for section in self.sections],
+            "monthly_weights": self.monthly_weights,
+            "section_weights": self.section_weights,
+            "period_name": self.period_name,
+            "period_start": self.period_start,
+            "period_end": self.period_end,
+            "period_string": self.period_string,
+        }
+
+    def export_json_data(self):
+        data = self.to_json()
+        filename = self.get_output_filename("data.json", "Rohdaten", "Rohdaten")
+        with open(filename, "w") as f:
+            json.dump(data, f, indent=2)
+
     # def get_costs(self):
     #    return self._costs.as_list()
 
@@ -744,6 +779,332 @@ class NkReportGenerator(ReportGenerator):
                 self.previous_data[period_name]["active_contracts"] = list(
                     map(str, self.previous_data[period_name]["active_contracts"])
                 )
+
+    def load_previous_period_data(self, filepath, period_key=None):
+        """Load a JSON export file from a previous period into ``self.previous_data``.
+
+        The data is stored under ``self.previous_data[period_key]`` so that
+        multiple previous periods can be loaded and distinguished.
+
+        Args:
+            filepath: Path to the JSON export file.
+            period_key: Key to use in ``self.previous_data``. If ``None``, the
+                key is derived from the first date in the export.
+
+        Returns:
+            The ``period_key`` that was used.
+        """
+        with open(filepath) as f:
+            data = json.load(f)
+
+        version = data.get("version", 1)
+        data = self._transform_previous_data(data, version)
+
+        if period_key is None:
+            if "dates" in data and data["dates"]:
+                period_key = data["dates"][0].get("start", "unknown")
+            elif "start_year" in data and "start_month" in data:
+                period_key = f"{data['start_year']}-{data['start_month']:02d}"
+            else:
+                period_key = "unknown"
+
+        self.previous_data[period_key] = data
+        return period_key
+
+    def _transform_previous_data(self, data, version):
+        """Transform previous period data from older export versions.
+
+        Override or extend this method when a new ``EXPORT_VERSION`` is
+        introduced that is not backwards-compatible.
+        """
+        if version == self.EXPORT_VERSION:
+            return data
+
+        if version == 0 or "version" not in data:
+            data = self._transform_v0_to_v1(data)
+
+        return data
+
+    def _transform_v0_to_v1(self, data):
+        """Transform old report_nk.py export (version 0) to current format (version 1).
+
+        The old format was produced by ``NebenkostenReportGenerator`` in
+        ``report/report_nk.py``. It lacks a ``version`` field and uses
+        different data structures for costs, objects, contracts, etc.
+        """
+        result = {"version": self.EXPORT_VERSION}
+
+        # Simple scalar fields
+        for key in ("start_year", "start_month"):
+            if key in data:
+                result[key] = data[key]
+
+        # num_months: infer from dates if present, else default to 12
+        if "dates" in data:
+            result["num_months"] = len(data["dates"])
+        else:
+            result["num_months"] = 12
+
+        # dates: convert datetime objects to ISO strings
+        if "dates" in data:
+            result["dates"] = []
+            for d in data["dates"]:
+                start = d.get("start")
+                end = d.get("end")
+                if hasattr(start, "isoformat"):
+                    start = start.isoformat()
+                if hasattr(end, "isoformat"):
+                    end = end.isoformat()
+                result["dates"].append({"start": start, "end": end})
+
+        # objects -> rental_units
+        old_objects = data.get("objects", [])
+        object_name_to_id = {}
+        result["rental_units"] = []
+        for obj in old_objects:
+            ru = self._transform_v0_object_to_rental_unit(obj)
+            result["rental_units"].append(ru)
+            object_name_to_id[obj.get("name")] = obj.get("id")
+
+        # costs -> costs (with NkCostValueType structure)
+        old_costs = data.get("costs", [])
+        result["costs"] = []
+        for cost in old_costs:
+            result["costs"].append(self._transform_v0_cost_to_new(cost, object_name_to_id))
+
+        # contracts -> contracts (dict to list)
+        old_contracts = data.get("contracts", {})
+        result["contracts"] = []
+        for _c_id, contract in old_contracts.items():
+            result["contracts"].append(self._transform_v0_contract_to_new(contract))
+
+        # building: old format had building_id
+        if "building_id" in data:
+            result["building"] = {"id": data["building_id"], "name": None}
+        else:
+            result["building"] = None
+
+        # Preserve unmappable old fields with OLD_ prefix
+        unmappable = [
+            "admin_fee_factor",
+            "cost_indices",
+            "monthly_weights",
+            "sections",
+            "section_weights",
+            "korrektur_strom",
+            "object_indices",
+            "object_messung",
+            "object_weights",
+            "totals",
+            "strom_total",
+            "categories",
+            "data_amount",
+            "active_contracts",
+            "virtual_contracts",
+        ]
+        for key in unmappable:
+            if key in data:
+                result[f"OLD_{key}"] = data[key]
+
+        return result
+
+    @staticmethod
+    def _transform_v0_object_to_rental_unit(obj):
+        """Map old object dict to new rental_unit dict."""
+        section_name = obj.get("section")
+        section_id = None
+        if section_name:
+            section_id = section_name.lower()
+
+        return {
+            "id": obj.get("id"),
+            "name": obj.get("name"),
+            "label": obj.get("label"),
+            "section": ({"id": section_id, "name": section_name} if section_name else None),
+            "building": None,
+            "area": obj.get("area", 0.0),
+            "volume": obj.get("volume", 0.0),
+            "min_occupancy": obj.get("min_occupancy", 0),
+            "rooms": obj.get("rooms", 0),
+            "akonto": obj.get("akonto_obj", 0.0),
+            "nk_pauschal": obj.get("nk_pauschal_obj", 0.0),
+            "strom_pauschal": obj.get("strom_pauschal_obj", 0.0),
+            "rent_net": obj.get("rent_net", 0.0),
+            "contract_ids": obj.get("contracts", []),
+            "is_allgemein": obj.get("allgemein", False),
+            "is_virtual": obj.get("name", "") in ("0000", "9998", "9999"),
+            "assigned_contract_per_month": {},
+        }
+
+    @staticmethod
+    def _transform_v0_cost_to_new(cost, object_name_to_id):
+        """Map old cost dict to new cost dict with NkCostValueType structure."""
+        # Infer cost_type_id from old cost structure
+        cost_type_id = None
+        if "amount_from_objects" in cost:
+            if "strom" in cost.get("name", "").lower():
+                cost_type_id = "zev_stromallmend"
+            elif "internet" in cost.get("name", "").lower():
+                cost_type_id = "per_rental_unit"
+            else:
+                cost_type_id = "simple_total"
+        elif "amount_meta" in cost:
+            cost_type_id = "simple_total"  # Meta costs were simple totals
+        elif "amount_data" in cost and "amount_factor" in cost:
+            cost_type_id = "vewa"
+        elif (
+            "admin" in cost.get("name", "").lower() or "verwaltung" in cost.get("name", "").lower()
+        ):
+            cost_type_id = "admin_fee"
+        elif cost.get("amount") is not None:
+            cost_type_id = "simple_total"
+        else:
+            cost_type_id = "simple_total"
+
+        new_cost = {
+            "cost_type_id": cost_type_id,
+            "name": cost.get("name"),
+            "billing_group": cost.get("billing_group", cost.get("name")),
+            "monthly_weights_key": cost.get("monthly_weights", "default"),
+            "section_weights_key": cost.get("section_weights", "default"),
+            "warnings": [],
+            "total_values": {},
+            "section_values": {},
+            "rental_unit_values": {},
+        }
+
+        # Map cost_split to new value structure
+        cost_split = cost.get("cost_split", {})
+        if cost_split:
+            # Total values
+            total = cost_split.get("total", {})
+            new_cost["total_values"] = NkReportGenerator._transform_v0_cost_split_to_values(total)
+
+            # Section values
+            sections = cost_split.get("sections", {})
+            for sect_name, sect_data in sections.items():
+                sect_id = sect_name.lower()
+                new_cost["section_values"][sect_id] = (
+                    NkReportGenerator._transform_v0_cost_split_to_values(sect_data)
+                )
+
+            # Object values -> rental_unit_values
+            objects = cost_split.get("objects", {})
+            for obj_name, obj_data in objects.items():
+                ru_id = object_name_to_id.get(obj_name)
+                if ru_id is not None:
+                    new_cost["rental_unit_values"][ru_id] = (
+                        NkReportGenerator._transform_v0_cost_split_to_values(obj_data)
+                    )
+
+        # Preserve old cost fields that don't map directly
+        old_fields = [
+            "category",
+            "time_period",
+            "amount",
+            "amount_factor",
+            "amount_data",
+            "amount_from_objects",
+            "amount_meta",
+            "object_weights",
+        ]
+        for key in old_fields:
+            if key in cost:
+                new_cost[f"OLD_{key}"] = cost[key]
+
+        return new_cost
+
+    @staticmethod
+    def _transform_v0_cost_split_to_values(split_data):
+        """Convert old cost_split node to new NkCostValueType dict."""
+        monthly = split_data.get("monthly", {})
+        annual = split_data.get("annual", {})
+
+        result = {}
+
+        # COST -> amount
+        monthly_amount = monthly.get("amount")
+        annual_amount = annual.get("amount")
+        if monthly_amount is not None or annual_amount is not None:
+            result["COST"] = {
+                "name": "Kosten",
+                "unit": "CHF",
+                "amount": annual_amount,
+                "monthly_amounts": monthly_amount,
+                "percent": None,
+                "monthly_percent": None,
+            }
+
+        # WEIGHT -> weight
+        monthly_weight = monthly.get("weight")
+        annual_weight = annual.get("weight")
+        if monthly_weight is not None or annual_weight is not None:
+            result["WEIGHT"] = {
+                "name": "Gewichtung",
+                "unit": "",
+                "amount": annual_weight,
+                "monthly_amounts": monthly_weight,
+                "percent": None,
+                "monthly_percent": None,
+            }
+
+        # USAGE -> percent (old percent maps to usage in some contexts)
+        monthly_percent = monthly.get("percent")
+        annual_percent = annual.get("percent")
+        if monthly_percent is not None or annual_percent is not None:
+            result["USAGE"] = {
+                "name": "Verbrauch",
+                "unit": "",
+                "amount": annual_percent,
+                "monthly_amounts": monthly_percent,
+                "percent": None,
+                "monthly_percent": None,
+            }
+
+        return result
+
+    @staticmethod
+    def _transform_v0_contract_to_new(contract):
+        """Map old contract dict to new contract dict."""
+        date_start = contract.get("date")
+        date_end = contract.get("date_end")
+        period_start = contract.get("period_start")
+        period_end = contract.get("period_end")
+        billing_date_start = contract.get("billing_date_start")
+        billing_date_end = contract.get("billing_date_end")
+
+        # Convert datetime objects to ISO strings
+        for key, value in list(locals().items()):
+            if hasattr(value, "isoformat"):
+                locals()[key] = value.isoformat()
+
+        return {
+            "id": int(contract.get("id", 0))
+            if str(contract.get("id", "")).lstrip("-").isdigit()
+            else contract.get("id"),
+            "date_start": date_start.isoformat()
+            if hasattr(date_start, "isoformat")
+            else date_start,
+            "date_end": date_end.isoformat() if hasattr(date_end, "isoformat") else date_end,
+            "billing_period_start": (
+                billing_date_start.isoformat()
+                if hasattr(billing_date_start, "isoformat")
+                else billing_date_start
+            ),
+            "billing_period_end": (
+                billing_date_end.isoformat()
+                if hasattr(billing_date_end, "isoformat")
+                else billing_date_end
+            ),
+            "name": contract.get("virtual") if "virtual" in contract else None,
+            "is_virtual": "virtual" in contract,
+            "is_formal": contract.get("contact_formal") == "Sie",
+            "akonto_paid": contract.get("akonto_billing", 0),
+            "akonto_nominal_per_rental_unit": {},
+            "rental_unit_ids": list(contract.get("objects", {}).keys()),
+            "geno_contract_id": None,
+            "address": None,
+        }
 
     def get_log_tail(self, lines=5):
         log = f"== Letzte {lines} Zeilen des Logs: ==\n"

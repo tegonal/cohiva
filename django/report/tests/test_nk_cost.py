@@ -226,3 +226,53 @@ class NKReportCostTest(NkReportTestCase):
             cost.total_values[NkCostValueType.COST].amount,
             (17.0 + 9.0 + 100.0) * num_months,
         )
+
+    def test_nk_cost_to_json(self):
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        config = {"name": "JSON Test"}
+        cost = NkCost(report, config)
+        cost.split_costs()
+        data = cost.to_json()
+        self.assertEqual(data["cost_type_id"], cost.cost_type_id)
+        self.assertEqual(data["name"], "JSON Test")
+        self.assertIn("total_values", data)
+        self.assertIn("section_values", data)
+        self.assertIn("rental_unit_values", data)
+        self.assertIn("COST", data["total_values"])
+        self.assertIn("WEIGHT", data["total_values"])
+
+    def test_nk_total_cost_to_json(self):
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        config = {"name": "Total JSON Test", "object_weights": "area", "Betrag": 1000.0}
+        cost = NkTotalCost(report, config)
+        cost.load_input_data()
+        cost.split_costs()
+        data = cost.to_json()
+        self.assertEqual(data["cost_type_id"], "simple_total")
+        self.assertEqual(data["rental_unit_usage"], "area")
+        self.assertEqual(data["total_amount"], 1000.0)
+        self.assertIn("COST", data["total_values"])
+        self.assertIn("USAGE", data["total_values"])
+
+    def test_nk_per_rental_unit_cost_to_json(self):
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        config = {
+            "name": "PerUnit JSON Test",
+            "fee_per_unit": 5.0,
+            "fee_per_person": 4.0,
+            "fixed_fees": {"G001": 100},
+        }
+        cost = NkPerRentalUnitCost(report, config)
+        cost.load_input_data()
+        cost.split_costs()
+        data = cost.to_json()
+        self.assertEqual(data["cost_type_id"], "per_rental_unit")
+        self.assertEqual(data["fee_per_unit"], 5.0)
+        self.assertEqual(data["fee_per_person"], 4.0)
+        self.assertEqual(data["fixed_fees"], {"G001": 100})

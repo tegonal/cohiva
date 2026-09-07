@@ -35,6 +35,16 @@ class NkCostValue:
     percent: float | None = None
     monthly_percent: list[float] | None = None
 
+    def to_json(self):
+        return {
+            "name": self.name,
+            "unit": self.unit,
+            "amount": self.amount,
+            "monthly_amounts": self.monthly_amounts,
+            "percent": self.percent,
+            "monthly_percent": self.monthly_percent,
+        }
+
 
 class NkCost:
     """Base class for all costs."""
@@ -396,6 +406,28 @@ class NkCost:
         # print(f"WARNING: {msg}")
         self.warnings.append(msg)
 
+    def _values_dict_to_json(self, values: dict[NkCostValueType, NkCostValue]) -> dict:
+        return {k.name: v.to_json() for k, v in values.items()}
+
+    def to_json(self):
+        return {
+            "name": self.name,
+            "cost_type_id": self.cost_type_id,
+            "is_meta": self.is_meta,
+            "is_special": self.is_special,
+            "billing_group": self.billing_group,
+            "monthly_weights_key": self.monthly_weights_key,
+            "section_weights_key": self.section_weights_key,
+            "total_values": self._values_dict_to_json(self.total_values),
+            "section_values": {
+                k: self._values_dict_to_json(v) for k, v in self.section_values.items()
+            },
+            "rental_unit_values": {
+                k: self._values_dict_to_json(v) for k, v in self.rental_unit_values.items()
+            },
+            "warnings": self.warnings,
+        }
+
 
 class NkMeasurementDataMixin(NkCost):
     """Mixin for NkCosts that require measurement data."""
@@ -415,6 +447,12 @@ class NkMeasurementDataMixin(NkCost):
                 for warning in m.warnings:
                     self.generator.add_warning(warning[0], warning[1])
         super().load_input_data()
+
+    def to_json(self):
+        data = super().to_json()
+        ## TODO? Add full data?
+        data["measurements"] = list(self.measurements.keys())
+        return data
 
 
 class NkCommonCostMixin(NkCost):
@@ -478,3 +516,8 @@ class NkCommonCostMixin(NkCost):
             else:
                 return None
         return super()._get_weight_profile(value_type)
+
+    def to_json(self):
+        data = super().to_json()
+        data["common_cost_section_weights"] = self.common_cost_section_weights
+        return data

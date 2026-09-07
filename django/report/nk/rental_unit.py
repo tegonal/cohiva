@@ -170,3 +170,30 @@ class NkRentalUnit:
             # "min_occupancy": self.min_occupancy,
             # "rooms": self.rooms,
         }
+
+    def to_json(self):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "label": self.label,
+            "section": self.section.to_json() if self.section else None,
+            "building": (
+                {"id": self.building.id, "name": self.building.name} if self.building else None
+            ),
+            "area": self.area,
+            "volume": self.volume,
+            "min_occupancy": self.min_occupancy,
+            "custom_weights": self.custom_weights,
+            "rooms": self.rooms,
+            "akonto": self.akonto,
+            "nk_pauschal": self.nk_pauschal,
+            "strom_pauschal": self.strom_pauschal,
+            "rent_net": self.rent_net,
+            "contract_ids": self.contract_ids,
+            "is_allgemein": self.is_allgemein,
+            "is_virtual": self.is_virtual,
+            "assigned_contract_per_month": {
+                str(k): v.id for k, v in (self.assigned_contract_per_month or {}).items()
+            },
+            "virtual_contract_id": self.virtual_contract_id,
+        }

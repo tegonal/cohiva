@@ -6,6 +6,9 @@ class NkSection:
     id: str
     name: str
 
+    def to_json(self):
+        return {"id": self.id, "name": self.name}
+
 
 NK_SECTIONS = [
     NkSection(id="allgemein", name="Allgemein"),
