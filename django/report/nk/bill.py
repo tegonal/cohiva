@@ -1,6 +1,6 @@
 import datetime
 import logging
-import os
+import shutil
 from collections import OrderedDict
 
 from dateutil.relativedelta import relativedelta
@@ -116,7 +116,9 @@ class NkBill:
             raise ValueError(_("No bill template set."))
         tmp_filename = fill_template_pod(self.odt_bill_template, context, output_format="odt")
         odt_file = "%s/bills/parts/%s_object_%s.odt" % (self.output_dir, self.contract, ru.id)
-        os.rename(tmp_filename, odt_file)
+        ## Rename only works if on same device:
+        # Either change fill_template_pod to use the final file, or use shutil.move (NOT os.rename)
+        shutil.move(tmp_filename, odt_file)
         # nk.log.append("Created %s" % filename)
 
         graph_files = self._create_rental_unit_graphs(context, ru)
@@ -214,7 +216,9 @@ class NkBill:
             self.odt_akonto_recommendation_template, context, output_format="odt"
         )
         filename = "%s/bills/parts/%s_EmpfehlungAkonto.odt" % (self.output_dir, self.contract)
-        os.rename(tmp_filename, filename)
+        ## Rename only works if on same device:
+        # Either change fill_template_pod to use the final file, or use shutil.move (NOT os.rename)
+        shutil.move(tmp_filename, filename)
         self.akonto_recommendation_pdf_filename = odt2pdf(filename)
         self.akonto_recommendation_qr_filename = self._get_akonto_qrbill(context)
 
