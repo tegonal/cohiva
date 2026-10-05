@@ -262,7 +262,6 @@ def portal_cms_serve(request: WSGIRequest, path: str = ""):
         request._wagtail_site = portal_site
     else:
         raise Http404("Keine Portal Site im CMS gefunden.")
-    print("CMS serve " + path)
     return wagtail_serve(request, path)
 
 
