@@ -91,7 +91,7 @@ def populate_initial(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("geno", "0031_tenantsview_active"),
+        ("geno", "0032_tenantsview_active_fix"),
     ]
 
     operations = [
@@ -224,7 +224,7 @@ class Migration(migrations.Migration):
             options={
                 "verbose_name": "Gewichtungsfaktor pro Monat",
                 "verbose_name_plural": "Gewichtungsfaktoren pro Monat",
-                "ordering": ["name"],
+                "ordering": ["id"],
             },
         ),
         migrations.CreateModel(
@@ -284,7 +284,7 @@ class Migration(migrations.Migration):
             options={
                 "verbose_name": "Bereichs-Gewichtung für Mietobjekte",
                 "verbose_name_plural": "Bereichts-Gewichtungen für Mietobjekte",
-                "ordering": ["name"],
+                "ordering": ["id"],
             },
         ),
         migrations.CreateModel(
@@ -458,4 +458,14 @@ class Migration(migrations.Migration):
             ),
         ),
         migrations.RunPython(populate_initial, migrations.RunPython.noop),
+        migrations.AlterField(
+            model_name="invoicecategory",
+            name="linked_object_type",
+            field=models.CharField(
+                choices=[("Address", "Address/Person"), ("Contract", "Contract")],
+                default="Address",
+                max_length=50,
+                verbose_name="Rechnung verknüpft mit",
+            ),
+        ),
     ]
