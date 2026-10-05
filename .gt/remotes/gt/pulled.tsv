@@ -1,3 +1,3 @@
 #@ Version: 1.2.0
 tag	file	relativeTarget	tagFilter	hasPlaceholder	sha512
-v2.0.3	.github/workflows/gt-update.yml	../.github/workflows/gt-update.yml	.*	true	39b35061a447c6763663afb04eb3c2e81d037e5cecbb2b2a31b313454213b91e7ba3472abeb8fa4c44383446016e3f9fd58115f63395921d89739ce37791c88c
+v2.2.0	.github/workflows/gt-update.yml	../.github/workflows/gt-update.yml	.*	true	d09ea7b9de746d483f8f5774a9d007f8dc4b8ea571c2aabf1d32e666a69c1f0198fb8605edf0ff72db239300d8db477289daa18b925890bc67274f81ed67d3a4
