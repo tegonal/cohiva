@@ -1926,17 +1926,30 @@ class RentalUnitSectionWeights(GenoBase):
         verbose_name = "Bereichs-Gewichtung für Mietobjekte"
         verbose_name_plural = "Bereichts-Gewichtungen für Mietobjekte"
 
+    def get_values(self):
+        return {
+            "Allgemein": self.weight_allgemein,
+            "Wohnen": self.weight_wohnen,
+            "Gewerbe": self.weight_gewerbe,
+            "Lager": self.weight_lager,
+        }
+
     @classmethod
     def get_dict(cls):
         weights = {}
         for weight in cls.objects.filter(active=True):
-            weights[weight.name] = {
-                "Allgemein": weight.weight_allgemein,
-                "Wohnen": weight.weight_wohnen,
-                "Gewerbe": weight.weight_gewerbe,
-                "Lager": weight.weight_lager,
-            }
+            weights[str(weight.id)] = weight.get_values()
         return weights
+
+    @classmethod
+    def get_choices(cls):
+        choices = []
+        for weight in cls.objects.filter(active=True):
+            vals = []
+            for k, v in weight.get_values().items():
+                vals.append(f"{k}: {v}")
+            choices.append((str(weight.id), f"{weight.name}: " + ", ".join(vals)))
+        return choices
 
 
 class MonthlyWeights(GenoBase):
@@ -1984,25 +1997,38 @@ class MonthlyWeights(GenoBase):
         verbose_name = "Gewichtungsfaktor pro Monat"
         verbose_name_plural = "Gewichtungsfaktoren pro Monat"
 
+    def get_values(self):
+        return {
+            1: self.weight_01,
+            2: self.weight_02,
+            3: self.weight_03,
+            4: self.weight_04,
+            5: self.weight_05,
+            6: self.weight_06,
+            7: self.weight_07,
+            8: self.weight_08,
+            9: self.weight_09,
+            10: self.weight_10,
+            11: self.weight_11,
+            12: self.weight_12,
+        }
+
     @classmethod
     def get_dict(cls):
         weights = {}
         for weight in cls.objects.filter(active=True):
-            weights[weight.name] = {
-                1: weight.weight_01,
-                2: weight.weight_02,
-                3: weight.weight_03,
-                4: weight.weight_04,
-                5: weight.weight_05,
-                6: weight.weight_06,
-                7: weight.weight_07,
-                8: weight.weight_08,
-                9: weight.weight_09,
-                10: weight.weight_10,
-                11: weight.weight_11,
-                12: weight.weight_12,
-            }
+            weights[str(weight.id)] = weight.get_values()
         return weights
+
+    @classmethod
+    def get_choices(cls):
+        choices = []
+        for weight in cls.objects.filter(active=True):
+            vals = []
+            for k, v in weight.get_values().items():
+                vals.append(f"{k}: {v}")
+            choices.append((str(weight.id), f"{weight.name}: " + ", ".join(vals)))
+        return choices
 
 
 class Contract(GenoBase):

@@ -574,21 +574,11 @@ def _build_report_item_categories() -> tuple[tuple[str, str], ...]:
 
 
 def build_section_weights_choices() -> list[tuple[str, str]]:
-    return _build_weights_choices_from_dict(RentalUnitSectionWeights.get_dict())
+    return RentalUnitSectionWeights.get_choices()
 
 
 def build_monthly_weights_choices() -> list[tuple[str, str]]:
-    return _build_weights_choices_from_dict(MonthlyWeights.get_dict())
-
-
-def _build_weights_choices_from_dict(weights: dict) -> list[tuple[str, str]]:
-    choices = []
-    for weight, values in weights.items():
-        vals = []
-        for k, v in values.items():
-            vals.append(f"{k}: {v}")
-        choices.append((weight, f"{weight}: " + ", ".join(vals)))
-    return choices
+    return MonthlyWeights.get_choices()
 
 
 def build_vewa_category_choices() -> list[tuple[str, str]]:

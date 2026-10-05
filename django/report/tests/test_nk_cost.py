@@ -1,4 +1,5 @@
 import report.tests.data as testdata
+from geno.models import RentalUnitSectionWeights
 from report.nk.cost import NkCost, NkCostValueType, NkPerRentalUnitCost, NkTotalCost
 from report.nk.generator import NkReportGenerator
 
@@ -104,7 +105,7 @@ class NKReportCostTest(NkReportTestCase):
             {
                 "name": "Reinigung",
                 "object_weights": "area",
-                "section_weights": "reinigung",
+                "section_weights": str(RentalUnitSectionWeights.objects.get(name="reinigung").id),
                 "Betrag": cost2,
             },
         )

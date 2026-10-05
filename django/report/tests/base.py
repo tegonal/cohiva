@@ -375,6 +375,25 @@ class NkReportTestCase(ReportTestCase):
     def _add_input(self, item, name, data):
         input_field = ReportInputField.objects.get(name=name, item_configuration=item[1])
         # print(f"Add input field {item[1]}: {name} [{input_field.field_type}]")
+
+        ## Translate name => id for enums
+        if name in ("section_weights", "common_cost_section_weights"):
+            enum_class = RentalUnitSectionWeights
+        elif name == "monthly_weights":
+            enum_class = MonthlyWeights
+        else:
+            enum_class = None
+        if enum_class:
+            try:
+                enum_object = enum_class.objects.get(name=data)
+            except enum_class.DoesNotExist:
+                try:
+                    enum_object = enum_class.objects.get(name="default")
+                except enum_class.DoesNotExist:
+                    enum_object = enum_class.objects.first()
+            if enum_object:
+                data = str(enum_object.id)
+
         ReportInputData.objects.create(
             name=input_field,
             report=self.report,

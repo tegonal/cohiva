@@ -554,15 +554,15 @@ class NkReportGenerator(ReportGenerator):
         defaults = {
             "category": "hauswart",
             "time_period": "yearly",
-            "monthly_weights": "Standard (uniform)",
             "amount": None,
-            "section_weights": "Standard (uniform)",
             "object_weights": "area",
         }
         for cost in self.costs:
             for name, value in defaults.items():
                 if name not in cost:
                     cost[name] = value
+            cost["monthly_weights"] = cost.get_default_monthly_weights_key()
+            cost["section_weights"] = cost.get_default_section_weights_key()
             cost["cost_split"] = {"total": {}, "sections": {}, "objects": {}}
 
     def delete_temp_files(self):
@@ -965,8 +965,12 @@ class NkReportGenerator(ReportGenerator):
             "cost_type_id": cost_type_id,
             "name": cost.get("name"),
             "billing_group": cost.get("billing_group", cost.get("name")),
-            "monthly_weights_key": cost.get("monthly_weights", "default"),
-            "section_weights_key": cost.get("section_weights", "default"),
+            "monthly_weights_key": cost.get(
+                "monthly_weights", cost.get_default_monthly_weights_key()
+            ),
+            "section_weights_key": cost.get(
+                "section_weights", cost.get_default_section_weights.key()
+            ),
             "warnings": [],
             "total_values": {},
             "section_values": {},

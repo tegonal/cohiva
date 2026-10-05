@@ -244,12 +244,10 @@ class ReportItemConfiguration(GenoBase):
                 .values_list("item_category", flat=True)
                 .first()
             )
-        print("call super")
         super().save(*args, **kwargs)
         if not skip_ensure_base_input_fields and (
             is_new or old_item_category != self.item_category
         ):
-            print("ensure base input fields")
             self.ensure_base_input_fields(old_item_category)
 
     def ensure_base_input_fields(self, old_item_category):

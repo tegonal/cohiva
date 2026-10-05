@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING
 
 from django.utils.translation import gettext_lazy as _
 
+from geno.models import MonthlyWeights, RentalUnitSectionWeights
+
 if TYPE_CHECKING:
     from report.nk.contract import NkContract
     from report.nk.generator import NkReportGenerator
@@ -64,8 +66,12 @@ class NkCost:
         self.warnings = []
         self.name = cost_config.get("name")
         self.billing_group = cost_config.get("billing_group", self.name)
-        self.monthly_weights_key = cost_config.get("monthly_weights", "Standard (uniform)")
-        self.section_weights_key = cost_config.get("section_weights", "Standard (uniform)")
+        self.monthly_weights_key = cost_config.get(
+            "monthly_weights", self.get_default_monthly_weights_key()
+        )
+        self.section_weights_key = cost_config.get(
+            "section_weights", self.get_default_section_weights_key()
+        )
 
     def add_value_type(self, kind: NkCostValueType, name: str, unit: str):
         self._add_value_type_to_dict(self.total_values, kind, name, unit)
@@ -277,6 +283,42 @@ class NkCost:
                 weights[section.id] = 1.0
         return weights
 
+    @staticmethod
+    def get_default_monthly_weights_key():
+        default_monthly_weights = MonthlyWeights.objects.filter(
+            name__startswith="Standard"
+        ).first()
+        if default_monthly_weights:
+            return str(default_monthly_weights.id)
+
+        default_monthly_weights = MonthlyWeights.objects.filter(name__startswith="default").first()
+        if default_monthly_weights:
+            return str(default_monthly_weights.id)
+
+        default_monthly_weights = MonthlyWeights.objects.first()
+        if default_monthly_weights:
+            return str(default_monthly_weights.id)
+        return None
+
+    @staticmethod
+    def get_default_section_weights_key():
+        default_section_weights = RentalUnitSectionWeights.objects.filter(
+            name__startswith="Standard"
+        ).first()
+        if default_section_weights:
+            return str(default_section_weights.id)
+
+        default_section_weights = RentalUnitSectionWeights.objects.filter(
+            name__startswith="default"
+        ).first()
+        if default_section_weights:
+            return str(default_section_weights.id)
+
+        default_section_weights = RentalUnitSectionWeights.objects.first()
+        if default_section_weights:
+            return str(default_section_weights.id)
+        return None
+
     def _get_weight_profile(self, value_type: NkCostValueType):
         if self.section_weights_key:
             return self.generator.section_weights.get(self.section_weights_key)
@@ -461,7 +503,7 @@ class NkCommonCostMixin(NkCost):
     def __init__(self, report_generator: "NkReportGenerator", cost_config: dict):
         super().__init__(report_generator, cost_config)
         self.common_cost_section_weights = cost_config.get(
-            "common_cost_section_weights", "Standard (uniform)"
+            "common_cost_section_weights", self.get_default_section_weights_key()
         )
         self.add_value_type(NkCostValueType.COMMON_COST, "Allgemeinkosten", "CHF")
         self.add_value_type(NkCostValueType.COMMON_WEIGHT, "Gewichtung", "")
