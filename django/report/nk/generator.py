@@ -723,7 +723,19 @@ class NkReportGenerator(ReportGenerator):
         for unit in self.rental_units:
             if unit.name == name:
                 return unit
-        raise ValueError(f"Rental unit with name {name} not found")
+        ## Handle old names
+        if name == "0000":
+            self.add_warning("Alter Objektcode '0000' sollte in 'allg' umbenannt werden", name)
+            return self.get_rental_unit_by_name("allg")
+        if name == "9998":
+            self.add_warning("Alter Objektcode '9998' sollte in 'pauschal' umbenannt werden", name)
+            return self.get_rental_unit_by_name("pauschal")
+        if name == "9999":
+            self.add_warning(
+                "Alter Objektcode '9999' sollte in 'strom_pauschal' umbenannt werden", name
+            )
+            return self.get_rental_unit_by_name("strom_pauschal")
+        raise ValueError(f"Rental unit {name} not found.")
 
     def to_json(self):
         return {

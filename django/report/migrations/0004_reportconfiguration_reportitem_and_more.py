@@ -4,6 +4,7 @@ import django.db.models.deletion
 from django.db import migrations, models
 
 import report.models
+from geno.models import MonthlyWeights, RentalUnitSectionWeights
 from report.nk.cost.vewa import NkCostVEWACategories
 from report.nk.cost_config import get_report_item_config
 
@@ -12,52 +13,52 @@ from report.nk.cost_config import get_report_item_config
 def populate_data(apps, schema_editor):
     Report = apps.get_model("report", "Report")
     ReportConfiguration = apps.get_model("report", "ReportConfiguration")
-    apps.get_model("report", "ReportItemConfiguration")
-    apps.get_model("report", "ReportItem")
     ReportInputField = apps.get_model("report", "ReportInputField")
-    apps.get_model("report", "ReportInputData")
+    Building = apps.get_model("geno", "Building")
 
     if Report.objects.count() == 0:
-        print("Nothing to migrate")
+        # Nothing to migrate
         return
 
-    old_input_field_ids = ReportInputField.objects.all().values_list("id", flat=True)
+    old_input_field_ids = list(ReportInputField.objects.all().values_list("id", flat=True))
 
     # Create report_configuration and link to reports + reportitemconfigurations
     config = ReportConfiguration.objects.create(
         name="Migrierte alte Konfiguration", report_type="NK"
     )
+    config.buildings.set([Building.objects.first()])
+    _create_legacy_weights(apps)
     for obj in Report.objects.all():
         obj.report_configuration = config
         obj.save(update_fields=["report_configuration"])
 
         migrate_nk_report(apps, config, obj)
-        # # Create reportitem per report and link it to report
-        # item = ReportItem.objects.create(
-        #     name=f"Migriert von Report mit ID {obj.id}", report=obj, item_category="BaseSettings"
-        # )
-        #
-        # # Link reportinputdata to reportitem
-        # for input in ReportInputData.objects.filter(report=obj):
-        #     input.item = item
-        #     input.save(update_fields=["item"])
 
-    # # Create reportitemconfiguration and link it to report_configuration
-    # item_config = ReportItemConfiguration.objects.create(
-    #     name="Migrierte alte Konfiguration [Element]",
-    #     report_configuration=config,
-    #     item_category="BaseSettings",
-    # )
-    #
-    # # Link reportinputfields to item_configuration
-    # for obj in ReportInputField.objects.all():
-    #     obj.item_configuration = item_config
-
-    ## TODO: Remove only unneeded old data...
-    print(
-        f"Deleting {len(old_input_field_ids)} old input fields: {', '.join(old_input_field_ids)}"
-    )
+    _populate_hidden_field_defaults_from_latest_generated_report(apps)
     ReportInputField.objects.filter(id__in=old_input_field_ids).delete()
+
+
+def _create_legacy_weights(apps):
+    RentalUnitSectionWeights = apps.get_model("geno", "RentalUnitSectionWeights")
+    NK_SECTION_WEIGHTS = {
+        "radiatoren": {"Allgemein": 0.0, "Wohnen": 0.01, "Gewerbe": 1.0, "Lager": 0.0},
+        "lueftung": {
+            "Allgemein": 0.0,
+            "Wohnen": 0.35,
+            "Gewerbe": 0.55,
+            "Lager": 0.1,
+        },  ## Abschätzung aus Luftmenge, Betriebszeiten, Temperatur
+        "wasser_allgemein": {"Allgemein": 0.0, "Wohnen": 1.0, "Gewerbe": 0.5, "Lager": 0.5},
+        "reinigung": {"Allgemein": 0.0, "Wohnen": 0.7, "Gewerbe": 1.0, "Lager": 1.0},
+    }
+    for name, weights in NK_SECTION_WEIGHTS.items():
+        RentalUnitSectionWeights.objects.get_or_create(
+            name=name,
+            weight_allgemein=weights["Allgemein"],
+            weight_wohnen=weights["Wohnen"],
+            weight_gewerbe=weights["Gewerbe"],
+            weight_lager=weights["Lager"],
+        )
 
 
 def _add_report_item(apps, report_config, report_obj, name, category, bezeichnung=None):
@@ -102,6 +103,31 @@ def _create_input_fields(apps, item_config):
                 )
 
 
+def _populate_hidden_field_defaults_from_latest_generated_report(apps):
+    Report = apps.get_model("report", "Report")
+    ReportInputData = apps.get_model("report", "ReportInputData")
+
+    latest_generated_report = (
+        Report.objects.filter(state="generated").order_by("-ts_created").first()
+    )
+    if not latest_generated_report:
+        print("No generated report found to populate hidden field defaults.")
+        return
+
+    updated_count = 0
+    for input_data in ReportInputData.objects.filter(report=latest_generated_report):
+        input_field = input_data.name
+        if input_field and not input_field.show:
+            input_field.value_default = input_data.value
+            input_field.save(update_fields=["value_default"])
+            updated_count += 1
+
+    print(
+        f"Populated {updated_count} hidden field defaults from report "
+        f"{latest_generated_report.id} [{latest_generated_report.name}]"
+    )
+
+
 def _add_input(apps, report_obj, item, name, data):
     ReportInputField = apps.get_model("report", "ReportInputField")
     ReportInputData = apps.get_model("report", "ReportInputData")
@@ -115,6 +141,8 @@ def _add_input(apps, report_obj, item, name, data):
             input_data = ReportInputData.objects.get(name__name=data_key, report=report_obj)
             input_data.name = input_field
             input_data.field_type = input_field.field_type
+            input_data.show = input_field.show
+            input_data.description = input_field.description
             input_data.item = item[0]
             input_data.save()
             migrated_input_data[data_key] = input_data
@@ -127,6 +155,8 @@ def _add_input(apps, report_obj, item, name, data):
                     name=input_field,
                     report=report_obj,
                     field_type=input_field.field_type,
+                    show=input_field.show,
+                    description=input_field.description,
                     item=item[0],
                     value=input_data.value,
                 )
@@ -138,14 +168,36 @@ def _add_input(apps, report_obj, item, name, data):
                     name=input_field,
                     report=report_obj,
                     field_type=input_field.field_type,
+                    show=True,
+                    description=input_field.description,
                     item=item[0],
                     value=f"MISSING: {data_key}",
                 )
     else:
+        # Translate name => id for enums
+        if name in ("section_weights", "common_cost_section_weights"):
+            enum_class = RentalUnitSectionWeights
+        elif name == "monthly_weights":
+            enum_class = MonthlyWeights
+        else:
+            enum_class = None
+        if enum_class:
+            try:
+                enum_object = enum_class.objects.get(name=data)
+            except enum_class.DoesNotExist:
+                try:
+                    enum_object = enum_class.objects.get(name="default")
+                except enum_class.DoesNotExist:
+                    enum_object = enum_class.objects.first()
+            if enum_object:
+                data = str(enum_object.id)
+
         ReportInputData.objects.create(
             name=input_field,
             report=report_obj,
             field_type=input_field.field_type,
+            show=input_field.show,
+            description=input_field.description,
             item=item[0],
             value=data,
         )
@@ -260,7 +312,7 @@ def migrate_nk_report(apps, report_config, report_obj):
     _add_input(apps, report_obj, item, "vewa_category", NkCostVEWACategories.HEAT_HEATING.value)
     _add_input(apps, report_obj, item, "base_cost_factor", 0.3)
     _add_input(apps, report_obj, item, "exclude_zero_usage_units", False)
-    _add_input(apps, report_obj, item, "section_weights", "nur_wohnen")
+    _add_input(apps, report_obj, item, "section_weights", "Nur Wohnen")
     _add_input(apps, report_obj, item, "object_weights", "volume")
     # _add_input(apps, report_obj, item, "common_cost_section_weights", "wasser_allgemein")
     # Cost/Measurement data
@@ -429,27 +481,24 @@ def migrate_nk_report(apps, report_config, report_obj):
 
 
 def populate_data_reverse(apps, schema_editor):
-    print("TODO: Skipping reverse migration")
-
-
-#    ReportType = apps.get_model("report", "ReportType")
-#    report_type = ReportType.objects.first()
-#    if not report_type:
-#        report_type = ReportType.objects.create(name="Nebenkostenabrechnung")
-#    Report = apps.get_model("report", "Report")
-#    for obj in Report.objects.filter(report_type_OLD__isnull=True):
-#        obj.report_type_OLD = report_type
-#        obj.save(update_fields=["report_type_OLD"])
-#    ReportInputField = apps.get_model("report", "ReportInputField")
-#    for obj in ReportInputField.objects.filter(report_type_OLD__isnull=True):
-#        obj.report_type_OLD = report_type
-#        obj.name = f"{obj.name}_{obj.id}"
-#        obj.save(update_fields=["name", "report_type_OLD"])
+    ReportType = apps.get_model("report", "ReportType")
+    report_type = ReportType.objects.first()
+    if not report_type:
+        report_type = ReportType.objects.create(name="Nebenkostenabrechnung")
+    Report = apps.get_model("report", "Report")
+    for obj in Report.objects.filter(report_type_OLD__isnull=True):
+        obj.report_type_OLD = report_type
+        obj.save(update_fields=["report_type_OLD"])
+    ReportInputField = apps.get_model("report", "ReportInputField")
+    for obj in ReportInputField.objects.filter(report_type_OLD__isnull=True):
+        obj.report_type_OLD = report_type
+        obj.name = f"{obj.name}_{obj.id}"
+        obj.save(update_fields=["name", "report_type_OLD"])
 
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("geno", "0028_remove_documenttype_template_file"),
+        ("geno", "0033_monthlyweights_rentalunitsectionweights_and_more"),
         ("report", "0003_convert_uuids_from_char"),
     ]
 
@@ -535,13 +584,12 @@ class Migration(migrations.Migration):
                     models.CharField(
                         choices=[
                             (
-                                "PerRentalUnit",
-                                "Gebühren nach Mieteinheit und Personen Mindestbelegung",
-                            ),
-                            ("BaseSettings", "Grundeinstellungen"),
-                            (
                                 "Standard",
                                 "Standard-Nebenkosten (Betrag pro Jahr, verteilt nach Schlüssel)",
+                            ),
+                            (
+                                "PerRentalUnit",
+                                "Gebühren nach Mieteinheit und Personen Mindestbelegung",
                             ),
                             (
                                 "Verwaltungsaufwand",
@@ -561,6 +609,7 @@ class Migration(migrations.Migration):
                                 "Wärme/Wasser aufgrund Kosten pro Monat und Verbrauch von EGON",
                             ),
                             ("ZEV_Stromallmend", "ZEV-Abrechnung mit dem Stromallmend-Modell"),
+                            ("BaseSettings", "Grundeinstellungen"),
                         ],
                         max_length=60,
                         verbose_name="Element-Kategorie",
@@ -602,13 +651,12 @@ class Migration(migrations.Migration):
                     models.CharField(
                         choices=[
                             (
-                                "PerRentalUnit",
-                                "Gebühren nach Mieteinheit und Personen Mindestbelegung",
-                            ),
-                            ("BaseSettings", "Grundeinstellungen"),
-                            (
                                 "Standard",
                                 "Standard-Nebenkosten (Betrag pro Jahr, verteilt nach Schlüssel)",
+                            ),
+                            (
+                                "PerRentalUnit",
+                                "Gebühren nach Mieteinheit und Personen Mindestbelegung",
                             ),
                             (
                                 "Verwaltungsaufwand",
@@ -628,6 +676,7 @@ class Migration(migrations.Migration):
                                 "Wärme/Wasser aufgrund Kosten pro Monat und Verbrauch von EGON",
                             ),
                             ("ZEV_Stromallmend", "ZEV-Abrechnung mit dem Stromallmend-Modell"),
+                            ("BaseSettings", "Grundeinstellungen"),
                         ],
                         max_length=60,
                         verbose_name="Element-Kategorie",
