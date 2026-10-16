@@ -719,6 +719,8 @@ FINANCIAL_ACCOUNTING_BACKENDS = {
 }
 
 FINANCIAL_ACCOUNTS_BUILDING_BASED_DEFAULT = False
+## NOTE: Consider moving this configuration to InvoiceCategory and InvoiceCategoryItem entirely
+#        when refactoring those models (see COHIV-372 und COHIV-371).
 FINANCIAL_ACCOUNTS = {
     AccountKey.DEFAULT_DEBTOR: {
         "role": AccountRole.QR_DEBTOR,

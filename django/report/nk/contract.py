@@ -71,8 +71,9 @@ class NkContract:
     def _get_akonto_paid(
         cls, contract: Contract, period_start: datetime.date, period_end: datetime.date
     ) -> float:
+        ## NOTE: This implementation is not very robust. It should be improved once the Invoice
+        #        and InvoiceCategory models have been refactored. See COHIV-372 and COHIV-207.
         try:
-            ## TODO: Make this configurable
             invoice_category_nk_ausserordentlich = InvoiceCategory.objects.get(
                 name="Nebenkosten Akonto ausserordentlich"
             )
@@ -81,12 +82,22 @@ class NkContract:
         akonto_total = 0
         if contract.id >= 0:
             account = Account.from_settings(AccountKey.NK).set_code(contract=contract)
+            nk_akonto_account_codes = [account.code]
+            if hasattr(settings, "FINANCIAL_ACCOUNTING_OLD_ACCOUNT_MAPPING"):
+                ## Also consider old account numbers in case it has been changed during the current
+                ## period.
+                for (
+                    old_code,
+                    new_code,
+                ) in settings.FINANCIAL_ACCOUNTING_OLD_ACCOUNT_MAPPING.items():
+                    if new_code == account.code:
+                        nk_akonto_account_codes.append(old_code)
             # Get payments from contract AND linked contracts in case there are invoices
             # before/after the billing contract has been changed!
             for c in Contract.objects.filter(Q(id=contract.id) | Q(billing_contract=contract)):
                 akonto = Invoice.objects.filter(
                     contract=c,
-                    fin_account=account.code,
+                    fin_account__in=nk_akonto_account_codes,
                     date__gte=period_start,
                     date__lte=period_end,
                 ).aggregate(Sum("amount"))
