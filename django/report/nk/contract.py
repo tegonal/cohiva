@@ -7,6 +7,7 @@ from django.db.models import Q, Sum
 from cohiva.utils.countries import normalize_country_code
 from finance.accounting import Account, AccountKey
 from geno.models import Address, Contract, Invoice, InvoiceCategory
+from geno.utils import nformat
 from report.nk.cost import NkCost
 from report.nk.rental_unit import NkRentalUnit
 
@@ -152,6 +153,7 @@ class NkContract:
             total_bill_amount -= self.akonto_paid
         if self.address:
             context.update(self.address.get_context())
+        akonto_change = round(total_bill_amount / context["num_months"])
         context.update(
             {
                 "contract_id": self.id,
@@ -161,10 +163,8 @@ class NkContract:
                 "bill_lines": [],
                 "total_amount": round(total_bill_amount, 2),
                 "akonto_threshold": 10,  # Abweichung in Prozent für Empfehlung Anpassung Akonto
-                "akonto_change": round(total_bill_amount / context["num_months"], 0),
-                "akonto_change_sum": round(
-                    total_bill_amount / context["num_months"] * context["num_months_passed"], 0
-                ),
+                "akonto_change": nformat(akonto_change, 0),
+                "akonto_change_sum": nformat(akonto_change * context["num_months_passed"], 0),
                 "comment": f"NK {context['billing_period']} {self.get_ru_list_string(delimiter='/')}",
             }
         )
