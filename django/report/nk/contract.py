@@ -1,4 +1,5 @@
 import datetime
+from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.db.models import Q, Sum
@@ -6,9 +7,11 @@ from django.db.models import Q, Sum
 from cohiva.utils.countries import normalize_country_code
 from finance.accounting import Account, AccountKey
 from geno.models import Address, Contract, Invoice, InvoiceCategory
-from report.nk.bill import NkBill
 from report.nk.cost import NkCost
 from report.nk.rental_unit import NkRentalUnit
+
+if TYPE_CHECKING:
+    from report.nk.bill import NkBill
 
 
 class NkContract:
@@ -28,7 +31,7 @@ class NkContract:
         self.rental_units: list[NkRentalUnit] = kwargs.get("rental_units", [])
         self.geno_contract: Contract | None = kwargs.get("geno_contract")
         self.account: Account | None = kwargs.get("account")
-        self.bill: NkBill | None = None
+        self.bill: "NkBill | None" = None
 
         if self.is_virtual:
             self.address = Address.objects.filter(organization=settings.GENO_NAME).first()
@@ -258,5 +261,5 @@ class NkContract:
                 if self.account
                 else None
             ),
-            "bill": self.bill.to_json(),
+            "bill": self.bill.to_json() if self.bill else None,
         }

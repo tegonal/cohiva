@@ -110,7 +110,11 @@ class NkBill:
         aggregated_values = {}
         for cost in costs:
             cost.update_context(ru, self.contract, context, aggregated_values)
-        self.rental_units_data[ru.id] = context
+        self.rental_units_data[ru.id] = {
+            "total_ru_costs": total_ru_costs,
+            "paid_ru_akonto": paid_ru_akonto,
+            "costs": context["costs"],
+        }
         return context
 
     def _create_rental_unit_files(self, context, ru):

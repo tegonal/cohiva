@@ -756,8 +756,8 @@ class NkReportGenerator(ReportGenerator):
             "monthly_weights": self.monthly_weights,
             "section_weights": self.section_weights,
             "period_name": self.period_name,
-            "period_start": self.period_start,
-            "period_end": self.period_end,
+            "period_start": self.period_start.isoformat(),
+            "period_end": self.period_end.isoformat(),
             "period_string": self.period_string,
         }
 
