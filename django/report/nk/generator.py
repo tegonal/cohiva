@@ -3,7 +3,9 @@ import json
 import os
 import shutil
 
+from django.conf import settings
 from django.db.models import Q
+from django.utils import timezone
 
 from geno.models import (
     Contract,
@@ -740,6 +742,11 @@ class NkReportGenerator(ReportGenerator):
     def to_json(self):
         return {
             "version": self.EXPORT_VERSION,
+            "created_at": timezone.localtime(timezone.now()).isoformat(),
+            "report_name": self.report.name,
+            "report_id": self.report.id,
+            "task_id": self.report.task_id,
+            "base_url": settings.BASE_URL,
             "start_year": self.start_year,
             "start_month": self.start_month,
             "num_months": self.num_months,
