@@ -255,7 +255,8 @@ class NkBill:
                 graph_files.update(timeseries_files)
         if ru.section and ru.section.id == "wohnen":
             output_filename = graph.create_energy_consumption_graph(context)
-            graph_files["energy_consumption_graph"] = output_filename
+            if output_filename:
+                graph_files["energy_consumption_graph"] = output_filename
         return graph_files
 
     def _create_timeseries(self, contract, ru, context, file_prefix):
@@ -334,7 +335,7 @@ class NkBill:
 
         context["graph_label_str"] = context.get("Euer", "Ihr")
         context["graph_title"] = "Entwicklung Energieverbrauch Mieteinheit"
-        if graph_data.get("Strom", {}).get("prev") or graph_data.get("Strom", {}).get("curr"):
+        if self._has_any_timeseries_data(graph_data):
             graph.create_energy_timeseries_graph(
                 graph_data, f"{file_prefix}_energy_timeseries.pdf", context
             )
@@ -366,7 +367,7 @@ class NkBill:
         context["graph_label_str"] = "Ganzes Haus"
         context["graph_title"] = "Entwicklung Energieverbrauch ganzes Haus"
         extra_text = "* Nur Fussbodenheizung (Wohnungen)"
-        if graph_data_building.get("Strom", {}).get("prev") or graph_data_building.get("Strom", {}).get("curr"):
+        if self._has_any_timeseries_data(graph_data_building):
             graph.create_energy_timeseries_graph(
                 graph_data_building,
                 f"{file_prefix}_energy_timeseries_building.pdf",
@@ -378,6 +379,15 @@ class NkBill:
             )
 
         return graph_files
+
+    @staticmethod
+    def _has_any_timeseries_data(graph_data):
+        """Check if any category in the graph data has either previous or current period data."""
+        for category in ("Heizung", "Warmwasser", "Strom"):
+            if category in graph_data:
+                if graph_data[category].get("prev") or graph_data[category].get("curr"):
+                    return True
+        return False
 
     @staticmethod
     def _find_prev_cost(prev_data, cost_type_id, vewa_category=None):

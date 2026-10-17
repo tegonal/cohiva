@@ -22,53 +22,66 @@ class NkGraph:
     def create_energy_consumption_graph(self, context):
         output_filename = f"{self.file_prefix}_energy_graph.pdf"
         data = context["energy_consumption_data"]
+
+        # Only include categories that have data (total_sect > 0)
+        categories = []
+        total_sect_values = []
+        unit_values = []
+        units = []
+        for cat, unit_label in (
+            ("Heizung", "kWh"),
+            ("Warmwasser", "m³"),
+            ("Strom", "kWh"),
+        ):
+            if data[cat]["total_sect"] > 0:
+                categories.append(cat)
+                total_sect_values.append(100)  # Reference is always 100%
+                unit_values.append(data[cat]["unit"])
+                units.append(unit_label)
+
+        if not categories:
+            # No data available for any category - skip graph creation
+            return None
+
         fig = go.Figure()
+
+        # Building reference bars (always 100%)
         fig.add_trace(
             go.Bar(
-                x=["Heizung", "Warmwasser", "Strom"],
-                y=[100, 100, 100],
+                x=categories,
+                y=total_sect_values,
                 name="Alle Wohnungen (pro 100 m²)",
                 text=[
-                    "%s kWh" % nformat(data["Heizung"]["total_sect"], 0),
-                    "%s m³" % nformat(data["Warmwasser"]["total_sect"], 0),
-                    "%s kWh" % nformat(data["Strom"]["total_sect"], 0),
+                    "%s %s" % (nformat(data[cat]["total_sect"], 0), unit)
+                    for cat, unit in zip(categories, units)
                 ],
                 marker_color="white",
                 marker_line_color="black",
                 marker_line_width=0.8,
             )
         )
-        percent_heizung = data["Heizung"]["unit"] / data["Heizung"]["total_sect"] * 100
-        percent_ww = data["Warmwasser"]["unit"] / data["Warmwasser"]["total_sect"] * 100
-        percent_strom = data["Strom"]["unit"] / data["Strom"]["total_sect"] * 100
-        diff_percent_heizung = percent_heizung - 100
-        if diff_percent_heizung >= 0:
-            diff_percent_heizung_str = "+%s" % nformat(diff_percent_heizung, 0)
-        else:
-            diff_percent_heizung_str = "%s" % nformat(diff_percent_heizung, 0)
-        diff_percent_ww = percent_ww - 100
-        if diff_percent_ww >= 0:
-            diff_percent_ww_str = "+%s" % nformat(diff_percent_ww, 0)
-        else:
-            diff_percent_ww_str = "%s" % nformat(diff_percent_ww, 0)
-        diff_percent_strom = percent_strom - 100
-        if diff_percent_strom >= 0:
-            diff_percent_strom_str = "+%s" % nformat(diff_percent_strom, 0)
-        else:
-            diff_percent_strom_str = "%s" % nformat(diff_percent_strom, 0)
+
+        # Unit consumption bars
+        percent_values = []
+        text_values = []
+        for cat, unit in zip(categories, units):
+            percent = data[cat]["unit"] / data[cat]["total_sect"] * 100
+            percent_values.append(percent)
+            diff_percent = percent - 100
+            if diff_percent >= 0:
+                diff_str = "+%s" % nformat(diff_percent, 0)
+            else:
+                diff_str = "%s" % nformat(diff_percent, 0)
+            text_values.append(
+                "%s %s<br>%s%%" % (nformat(data[cat]["unit"], 0), unit, diff_str)
+            )
 
         fig.add_trace(
             go.Bar(
-                x=["Heizung", "Warmwasser", "Strom"],
-                y=[percent_heizung, percent_ww, percent_strom],
+                x=categories,
+                y=percent_values,
                 name="%s Verbrauch (pro 100 m²)" % context["Euer"],
-                text=[
-                    "%s kWh<br>%s%%"
-                    % (nformat(data["Heizung"]["unit"], 0), diff_percent_heizung_str),
-                    "%s m³<br>%s%%"
-                    % (nformat(data["Warmwasser"]["unit"], 0), diff_percent_ww_str),
-                    "%s kWh<br>%s%%" % (nformat(data["Strom"]["unit"], 0), diff_percent_strom_str),
-                ],
+                text=text_values,
                 marker_color="black",
             )
         )

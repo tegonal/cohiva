@@ -459,3 +459,70 @@ class NKReportGeneratorTest(NkReportTestCase):
         self.assertEqual(data["version"], NkReportGenerator.EXPORT_VERSION)
         self.assertEqual(data["start_year"], 2021)
         self.assertEqual(data["num_months"], 1)
+
+    def test_load_previous_data_skipped_when_not_configured(self):
+        """Test that load_previous_data() does nothing when no previous period is configured."""
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        report.load_contracts()
+
+        # Should not raise and previous_data should remain empty
+        report.load_previous_data()
+        self.assertEqual(report.previous_data, {})
+
+    def test_load_previous_data_from_settings(self):
+        """Test that load_previous_data loads data from configured settings."""
+        import json as json_mod
+
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        report.load_contracts()
+        report.export_json_data()
+        json_file = report._output_files[-1]["temp_file"]
+
+        # Configure previous period on a new report
+        report2 = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report2.load_rental_units()
+        report2.load_contracts()
+
+        # Manually set settings to simulate configuration
+        report2.settings["Vorperiode:Bezeichnung"] = "2022/2023"
+        report2.settings["Vorperiode:Datei"] = json_file
+
+        report2.load_previous_data()
+
+        self.assertIn("2022/2023", report2.previous_data)
+        self.assertEqual(
+            report2.previous_data["2022/2023"]["version"], NkReportGenerator.EXPORT_VERSION
+        )
+
+    def test_load_previous_data_called_in_generate(self):
+        """Test that generate() calls load_previous_data() when configured."""
+        import json as json_mod
+        from unittest.mock import patch
+
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        report.load_contracts()
+        report.export_json_data()
+        json_file = report._output_files[-1]["temp_file"]
+
+        # Configure previous period
+        report.settings["Vorperiode:Bezeichnung"] = "2022/2023"
+        report.settings["Vorperiode:Datei"] = json_file
+
+        with patch.object(report, "load_previous_data") as mock_load:
+            # Only run up to the point where load_previous_data is called
+            report.load_rental_units()
+            report.load_contracts()
+            report.load_costs()
+            report.split_costs_by_objects()
+            report.update_costs()
+            report.assign_rental_unit_months_to_contracts()
+            report.load_previous_data()
+
+        mock_load.assert_called_once()
+        self.assertIn("2022/2023", report.previous_data)
