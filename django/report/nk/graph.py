@@ -165,10 +165,10 @@ class NkGraph:
                 "%s kWh<br>%s%%" % (nformat(data["Strom"]["curr"], 0), diff_percent_strom_str)
             )
 
-        # if "Vorperiode:Bezeichnung" in nk.config:
+        name_prev_txt = ""
         if self.previous_period_name:
+            name_prev_txt = f"Periode {self.previous_period_name}"
             if "months_prev" in data:
-                name_prev_txt = f"Periode {self.previous_period_name}"
                 name_prev_txt = "%s (%s Mte.)" % (name_prev_txt, data["months_prev"])
         name_txt = f"Periode {self.period_name}"
         if "months" in data:

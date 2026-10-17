@@ -252,11 +252,18 @@ class NkReportGenerator(ReportGenerator):
         self.assign_rental_unit_months_to_contracts()
         self.export_contract_output()
 
+        self.load_previous_data()
         self.create_bills()
         self.finalize_output()
 
     def create_bills(self):
         total_building_costs = self.get_cost_sum()
+        section_areas = {}
+        for ru in self.rental_units:
+            if not ru.is_virtual and ru.section:
+                if ru.section.id not in section_areas:
+                    section_areas[ru.section.id] = 0
+                section_areas[ru.section.id] += ru.area
         for contract in self.contracts:
             if (
                 self.limit_bills_to_contract_ids
@@ -282,7 +289,14 @@ class NkReportGenerator(ReportGenerator):
                 )
             )
             try:
-                bill.create(self.costs, total_building_costs, self.get_context())
+                bill.create(
+                    self.costs,
+                    total_building_costs,
+                    self.get_context(),
+                    previous_data=self.previous_data,
+                    section_areas=section_areas,
+                    period_name=self.period_name,
+                )
                 self.log.append(
                     "Did accounting on server and got QR-Bill: %s" % bill.output_pdf_filename
                 )
@@ -792,12 +806,9 @@ class NkReportGenerator(ReportGenerator):
     def load_previous_data(self):
         period_name = self.settings.get("Vorperiode:Bezeichnung", None)
         if period_name:
-            with open(self.settings["Vorperiode:Datei"]) as f:
-                self.previous_data[period_name] = json.load(f, cls=JSONDecoderDatetime)
-            if not isinstance(self.previous_data[period_name]["active_contracts"][0], str):
-                self.previous_data[period_name]["active_contracts"] = list(
-                    map(str, self.previous_data[period_name]["active_contracts"])
-                )
+            filepath = self.settings.get("Vorperiode:Datei")
+            if filepath:
+                self.load_previous_period_data(filepath, period_key=period_name)
 
     def load_previous_period_data(self, filepath, period_key=None):
         """Load a JSON export file from a previous period into ``self.previous_data``.
