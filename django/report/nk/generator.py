@@ -193,16 +193,16 @@ class NkReportGenerator(ReportGenerator):
         # self.categories["internet"] = {"i": 5, "label": "Internet/WLAN"}
         # self.categories["verwaltung"] = {"i": 6, "label": "Verwaltungsaufwand"}
 
-        self.limit_bills_to_contract_ids = list(
-            map(int, self.settings.get("Ausgabe:LimitiereVertragsIDs"))
-        )
-
         ## Logging
         self.log = []
 
         ## Options
         self.output_object_data = True  ## Save intermediate data and plots based on rental units?
         self.save_json_data = True  ## Save data to json file
+        self.create_bill_documents = self.settings.get("Ausgabe:QR-Rechnungen", True)
+        self.limit_bills_to_contract_ids = list(
+            map(int, self.settings.get("Ausgabe:LimitiereVertragsIDs", []))
+        )
         self.output_dir = "/tmp/nk_output"  ## Temporary files
 
         self.init_output(output_root)
@@ -254,6 +254,8 @@ class NkReportGenerator(ReportGenerator):
 
         self.load_previous_data()
         self.create_bills()
+        if self.create_bill_documents:
+            self.create_bills()
         self.finalize_output()
 
     def create_bills(self):
