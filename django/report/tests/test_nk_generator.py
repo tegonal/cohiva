@@ -473,7 +473,6 @@ class NKReportGeneratorTest(NkReportTestCase):
 
     def test_load_previous_data_from_settings(self):
         """Test that load_previous_data loads data from configured settings."""
-        import json as json_mod
 
         self.configure_test_report_empty()
         report = NkReportGenerator(self.report, True, output_root="/tmp/")
@@ -500,7 +499,6 @@ class NKReportGeneratorTest(NkReportTestCase):
 
     def test_load_previous_data_called_in_generate(self):
         """Test that generate() calls load_previous_data() when configured."""
-        import json as json_mod
         from unittest.mock import patch
 
         self.configure_test_report_empty()

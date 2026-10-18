@@ -23,7 +23,9 @@ class NkGraph:
         output_filename = f"{self.file_prefix}_energy_graph.pdf"
         data = context["energy_consumption_data"]
 
-        # Only include categories that have data (total_sect > 0)
+        # Only include categories that have data.
+        # ``None`` means the cost category is missing from the report,
+        # ``0`` means the category exists but the measured value is zero.
         categories = []
         total_sect_values = []
         unit_values = []
@@ -33,7 +35,8 @@ class NkGraph:
             ("Warmwasser", "m³"),
             ("Strom", "kWh"),
         ):
-            if data[cat]["total_sect"] > 0:
+            total_sect = data[cat]["total_sect"]
+            if total_sect is not None:
                 categories.append(cat)
                 total_sect_values.append(100)  # Reference is always 100%
                 unit_values.append(data[cat]["unit"])
@@ -72,9 +75,7 @@ class NkGraph:
                 diff_str = "+%s" % nformat(diff_percent, 0)
             else:
                 diff_str = "%s" % nformat(diff_percent, 0)
-            text_values.append(
-                "%s %s<br>%s%%" % (nformat(data[cat]["unit"], 0), unit, diff_str)
-            )
+            text_values.append("%s %s<br>%s%%" % (nformat(data[cat]["unit"], 0), unit, diff_str))
 
         fig.add_trace(
             go.Bar(
@@ -111,72 +112,38 @@ class NkGraph:
         data_y = []
         text_prev = []
         text = []
-        percent_heizung_prev = 0
-        percent_heizung = 0
-        if "Heizung" in data:
-            if data["Heizung"]["prev"]:
-                percent_heizung_prev = 100
-                percent_heizung = data["Heizung"]["curr"] / data["Heizung"]["prev"] * 100
-            elif data["Heizung"]["curr"]:
-                percent_heizung = 100
-        if percent_heizung_prev or percent_heizung:
-            diff_percent_heizung = percent_heizung - 100
-            if diff_percent_heizung >= 0:
-                diff_percent_heizung_str = "+%s" % nformat(diff_percent_heizung, 0)
-            else:
-                diff_percent_heizung_str = "%s" % nformat(diff_percent_heizung, 0)
-            data_x.append("Heizung*")
-            data_y_prev.append(percent_heizung_prev)
-            data_y.append(percent_heizung)
-            text_prev.append("%s kWh" % nformat(data["Heizung"]["prev"], 0))
-            text.append(
-                "%s kWh<br>%s%%" % (nformat(data["Heizung"]["curr"], 0), diff_percent_heizung_str)
-            )
 
-        percent_ww_prev = 0
-        percent_ww = 0
-        if data["Warmwasser"]["prev"]:
-            percent_ww_prev = 100
-            percent_ww = data["Warmwasser"]["curr"] / data["Warmwasser"]["prev"] * 100
-        else:
-            if data["Warmwasser"]["curr"]:
-                percent_ww = 100
-        if percent_ww_prev or percent_ww:
-            diff_percent_ww = percent_ww - 100
-            if diff_percent_ww >= 0:
-                diff_percent_ww_str = "+%s" % nformat(diff_percent_ww, 0)
+        for cat, label, unit in (
+            ("Heizung", "Heizung*", "kWh"),
+            ("Warmwasser", "Warmwasser", "m³"),
+            ("Strom", "Strom", "kWh"),
+        ):
+            if cat not in data:
+                continue
+            prev = data[cat].get("prev")
+            curr = data[cat].get("curr")
+            # Treat None (missing) the same as 0 for percentage calculation
+            prev_val = prev if prev is not None else 0
+            curr_val = curr if curr is not None else 0
+            percent_prev = 0
+            percent_curr = 0
+            if prev_val:
+                percent_prev = 100
+                percent_curr = curr_val / prev_val * 100
+            elif curr_val:
+                percent_curr = 100
+            if not (percent_prev or percent_curr):
+                continue
+            diff_percent = percent_curr - 100
+            if diff_percent >= 0:
+                diff_str = "+%s" % nformat(diff_percent, 0)
             else:
-                diff_percent_ww_str = "%s" % nformat(diff_percent_ww, 0)
-            data_x.append("Warmwasser")
-            data_y_prev.append(percent_ww_prev)
-            data_y.append(percent_ww)
-            text_prev.append("%s m³" % nformat(data["Warmwasser"]["prev"], 0))
-            text.append(
-                "%s m³<br>%s%%" % (nformat(data["Warmwasser"]["curr"], 0), diff_percent_ww_str)
-            )
-
-        percent_strom_prev = 0
-        percent_strom = 0
-        if data["Strom"]["prev"]:
-            percent_strom_prev = 100
-            percent_strom = data["Strom"]["curr"] / data["Strom"]["prev"] * 100
-        else:
-            if data["Strom"]["curr"]:
-                percent_strom = 100
-        if percent_strom_prev or percent_strom:
-            diff_percent_strom = percent_strom - 100
-            if diff_percent_strom >= 0:
-                diff_percent_strom_str = "+%s" % nformat(diff_percent_strom, 0)
-            else:
-                diff_percent_strom_str = "%s" % nformat(diff_percent_strom, 0)
-
-            data_x.append("Strom")
-            data_y_prev.append(percent_strom_prev)
-            data_y.append(percent_strom)
-            text_prev.append("%s kWh" % nformat(data["Strom"]["prev"], 0))
-            text.append(
-                "%s kWh<br>%s%%" % (nformat(data["Strom"]["curr"], 0), diff_percent_strom_str)
-            )
+                diff_str = "%s" % nformat(diff_percent, 0)
+            data_x.append(label)
+            data_y_prev.append(percent_prev)
+            data_y.append(percent_curr)
+            text_prev.append("%s %s" % (nformat(prev_val, 0), unit))
+            text.append("%s %s<br>%s%%" % (nformat(curr_val, 0), unit, diff_str))
 
         name_prev_txt = ""
         if self.previous_period_name:

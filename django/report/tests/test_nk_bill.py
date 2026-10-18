@@ -674,14 +674,17 @@ class NKBillTest(NkReportTestCase):
 
         data = bill._build_energy_consumption_data(rg.costs, ru)
 
-        # Verify structure
+        # Verify structure — all three keys are always present
         self.assertIn("Heizung", data)
         self.assertIn("Warmwasser", data)
         self.assertIn("Strom", data)
         for key in ("Heizung", "Warmwasser", "Strom"):
             self.assertIn("total_sect", data[key])
             self.assertIn("unit", data[key])
-            # Values should be non-negative
+            # With the wb_reference config all three cost types exist,
+            # so values should be numeric and non-negative.
+            self.assertIsNotNone(data[key]["total_sect"])
+            self.assertIsNotNone(data[key]["unit"])
             self.assertGreaterEqual(data[key]["total_sect"], 0)
             self.assertGreaterEqual(data[key]["unit"], 0)
 
@@ -791,11 +794,9 @@ class NKBillTest(NkReportTestCase):
                 section_areas[ru.section.id] = section_areas.get(ru.section.id, 0) + ru.area
         bill.section_areas = section_areas
 
-        ru = [
-            r
-            for r in gewerbe_contract.rental_units
-            if r.section and r.section.id == "gewerbe"
-        ][0]
+        ru = [r for r in gewerbe_contract.rental_units if r.section and r.section.id == "gewerbe"][
+            0
+        ]
         context = bill._get_rental_unit_context(rg.costs, rg.get_cost_sum(), ru)
 
         with patch("plotly.graph_objects.Figure.write_image") as mock_write:
@@ -826,7 +827,7 @@ class NKBillTest(NkReportTestCase):
         rg2 = NkReportGenerator(self.report, True, output_root="/tmp/")
         rg2.load_rental_units()
         rg2.load_contracts()
-        previous_key = rg2.load_previous_period_data(json_file, period_key="2022/2023")
+        rg2.load_previous_period_data(json_file, period_key="2022/2023")
 
         contract = rg.contracts[0]
         bill = NkBill(contract, rg.period_end, rg.output_dir, True)
@@ -991,7 +992,8 @@ class NKBillTest(NkReportTestCase):
         self.assertEqual(result, 15000.0)
 
     def test_build_energy_consumption_data_missing_cost(self):
-        """Test that energy consumption data handles missing cost categories gracefully."""
+        """Test that energy consumption data uses None for missing cost categories
+        and numeric values for present ones."""
         self.configure_test_report_wb_reference()
         rg = NkReportGenerator(self.report, True, output_root="/tmp/")
         rg.load_rental_units()
@@ -1012,23 +1014,29 @@ class NKBillTest(NkReportTestCase):
 
         ru = [r for r in contract.rental_units if not r.is_virtual][0]
 
-        # Test with all costs present
+        # Test with all costs present — values should be numeric
         data = bill._build_energy_consumption_data(rg.costs, ru)
+        self.assertIsNotNone(data["Strom"]["total_sect"])
         self.assertGreater(data["Strom"]["total_sect"], 0)
+        self.assertIsNotNone(data["Heizung"]["total_sect"])
+        self.assertIsNotNone(data["Warmwasser"]["total_sect"])
 
-        # Test with only electricity cost (remove vewa costs)
+        # Test with only electricity cost (remove vewa costs) — missing categories are None
         costs_without_vewa = [c for c in rg.costs if c.cost_type_id != "vewa"]
         data2 = bill._build_energy_consumption_data(costs_without_vewa, ru)
-        self.assertEqual(data2["Heizung"]["total_sect"], 0)
-        self.assertEqual(data2["Warmwasser"]["total_sect"], 0)
+        self.assertIsNone(data2["Heizung"]["total_sect"])
+        self.assertIsNone(data2["Heizung"]["unit"])
+        self.assertIsNone(data2["Warmwasser"]["total_sect"])
+        self.assertIsNone(data2["Warmwasser"]["unit"])
+        self.assertIsNotNone(data2["Strom"]["total_sect"])
         self.assertGreater(data2["Strom"]["total_sect"], 0)
 
-        # Test with no energy costs at all
+        # Test with no energy costs at all — all categories are None
         costs_none = [c for c in rg.costs if c.cost_type_id not in ("vewa", "zev_stromallmend")]
         data3 = bill._build_energy_consumption_data(costs_none, ru)
-        self.assertEqual(data3["Heizung"]["total_sect"], 0)
-        self.assertEqual(data3["Warmwasser"]["total_sect"], 0)
-        self.assertEqual(data3["Strom"]["total_sect"], 0)
+        self.assertIsNone(data3["Heizung"]["total_sect"])
+        self.assertIsNone(data3["Warmwasser"]["total_sect"])
+        self.assertIsNone(data3["Strom"]["total_sect"])
 
     def test_has_any_timeseries_data(self):
         """Test the _has_any_timeseries_data helper method."""
@@ -1048,7 +1056,7 @@ class NKBillTest(NkReportTestCase):
         }
         self.assertTrue(NkBill._has_any_timeseries_data(data2))
 
-        # No category has data
+        # No category has data (zero values)
         data3 = {
             "Heizung": {"prev": 0, "curr": 0},
             "Warmwasser": {"prev": 0, "curr": 0},
@@ -1056,12 +1064,70 @@ class NKBillTest(NkReportTestCase):
         }
         self.assertFalse(NkBill._has_any_timeseries_data(data3))
 
-        # Missing categories
+        # No categories present at all
         data4 = {
             "months_prev": 12,
             "months": 12,
         }
         self.assertFalse(NkBill._has_any_timeseries_data(data4))
+
+        # None values (missing data) — should be treated as no data
+        data5 = {
+            "Heizung": {"prev": None, "curr": None},
+            "Warmwasser": {"prev": None, "curr": None},
+            "Strom": {"prev": None, "curr": None},
+        }
+        self.assertFalse(NkBill._has_any_timeseries_data(data5))
+
+        # Mixed: one category has current data, another is None
+        data6 = {
+            "Heizung": {"prev": None, "curr": 120},
+            "Warmwasser": {"prev": None, "curr": None},
+        }
+        self.assertTrue(NkBill._has_any_timeseries_data(data6))
+
+    def test_create_rental_unit_graphs_respects_config_switch(self):
+        """Test that graph creation is skipped when create_energy_graphs is False."""
+        import os
+        from unittest.mock import patch
+
+        self.configure_test_report_wb_reference()
+        rg = NkReportGenerator(self.report, True, output_root="/tmp/")
+        rg.load_rental_units()
+        rg.load_contracts()
+        rg.load_costs()
+        rg.split_costs_by_objects()
+        rg.update_costs()
+        rg.assign_rental_unit_months_to_contracts()
+
+        contract = rg.contracts[0]
+        bill = NkBill(contract, rg.period_end, rg.output_dir, True)
+        bill.costs = rg.costs
+        bill.period_name = rg.period_name
+        bill.create_energy_graphs = False  # Disable graphs
+
+        section_areas = {}
+        for ru in rg.rental_units:
+            if not ru.is_virtual and ru.section:
+                section_areas[ru.section.id] = section_areas.get(ru.section.id, 0) + ru.area
+        bill.section_areas = section_areas
+
+        wohnen_ru = None
+        for ru in contract.rental_units:
+            if ru.section and ru.section.id == "wohnen" and not ru.is_virtual:
+                wohnen_ru = ru
+                break
+
+        self.assertIsNotNone(wohnen_ru)
+        context = bill._get_rental_unit_context(rg.costs, rg.get_cost_sum(), wohnen_ru)
+
+        with patch("plotly.graph_objects.Figure.write_image") as mock_write:
+            with patch.object(os.path, "isfile", return_value=True):
+                result = bill._create_rental_unit_graphs(context, wohnen_ru)
+
+        # No graphs should be created
+        self.assertEqual(result, {})
+        mock_write.assert_not_called()
 
     def test_create_timeseries_with_partial_previous_data(self):
         """Test timeseries when previous period is missing some cost categories."""
@@ -1088,8 +1154,12 @@ class NKBillTest(NkReportTestCase):
         # Remove heating cost from previous data to simulate missing data
         prev_data = rg2.previous_data[previous_key]
         prev_data["costs"] = [
-            c for c in prev_data["costs"]
-            if not (c.get("cost_type_id") == "vewa" and c.get("vewa_category") == NkCostVEWACategories.HEAT_HEATING.value)
+            c
+            for c in prev_data["costs"]
+            if not (
+                c.get("cost_type_id") == "vewa"
+                and c.get("vewa_category") == NkCostVEWACategories.HEAT_HEATING.value
+            )
         ]
 
         contract = rg.contracts[0]

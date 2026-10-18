@@ -62,9 +62,7 @@ class NkGraphTest(TestCase):
 
         with patch("plotly.graph_objects.Figure.write_image") as mock_write:
             with patch.object(os.path, "isfile", return_value=True):
-                graph.create_energy_timeseries_graph(
-                    data, "/tmp/test_ts_output.pdf", context
-                )
+                graph.create_energy_timeseries_graph(data, "/tmp/test_ts_output.pdf", context)
 
         mock_write.assert_called_once()
 
@@ -87,9 +85,7 @@ class NkGraphTest(TestCase):
 
         with patch("plotly.graph_objects.Figure.write_image") as mock_write:
             with patch.object(os.path, "isfile", return_value=True):
-                graph.create_energy_timeseries_graph(
-                    data, "/tmp/test_ts_output.pdf", context
-                )
+                graph.create_energy_timeseries_graph(data, "/tmp/test_ts_output.pdf", context)
 
         mock_write.assert_called_once()
 
@@ -110,15 +106,13 @@ class NkGraphTest(TestCase):
 
         with patch("plotly.graph_objects.Figure.write_image") as mock_write:
             with patch.object(os.path, "isfile", return_value=True):
-                result = graph.create_energy_timeseries_graph(
-                    data, "/tmp/test_ts_output.pdf", context
-                )
+                graph.create_energy_timeseries_graph(data, "/tmp/test_ts_output.pdf", context)
 
         # Should return early without calling write_image
         mock_write.assert_not_called()
 
-    def test_create_energy_consumption_graph_skips_zero_total_sect(self):
-        """Test that energy consumption graph skips categories with zero total_sect."""
+    def test_create_energy_consumption_graph_skips_missing_category(self):
+        """Test that energy consumption graph skips categories with None (missing)."""
         import os
         from unittest.mock import patch
 
@@ -126,7 +120,7 @@ class NkGraphTest(TestCase):
         context = {
             "Euer": "Ihr",
             "energy_consumption_data": {
-                "Heizung": {"total_sect": 0, "unit": 0},  # Missing data
+                "Heizung": {"total_sect": None, "unit": None},  # Missing cost
                 "Warmwasser": {"total_sect": 50.0, "unit": 60.0},
                 "Strom": {"total_sect": 200.0, "unit": 150.0},
             },
@@ -138,12 +132,9 @@ class NkGraphTest(TestCase):
 
         self.assertEqual(result, "/tmp/test_graph_energy_graph.pdf")
         mock_write.assert_called_once()
-        # Verify that the figure was created with only 2 categories
-        call_args = mock_write.call_args
-        # The figure should have been created successfully without Heizung
 
-    def test_create_energy_consumption_graph_returns_none_when_all_zero(self):
-        """Test that energy consumption graph returns None when all categories have zero data."""
+    def test_create_energy_consumption_graph_includes_zero_data(self):
+        """Test that energy consumption graph includes categories with zero measured data."""
         import os
         from unittest.mock import patch
 
@@ -151,9 +142,31 @@ class NkGraphTest(TestCase):
         context = {
             "Euer": "Ihr",
             "energy_consumption_data": {
-                "Heizung": {"total_sect": 0, "unit": 0},
-                "Warmwasser": {"total_sect": 0, "unit": 0},
-                "Strom": {"total_sect": 0, "unit": 0},
+                "Heizung": {"total_sect": 100.0, "unit": 0},  # Exists but zero usage
+                "Warmwasser": {"total_sect": 50.0, "unit": 60.0},
+                "Strom": {"total_sect": 200.0, "unit": 150.0},
+            },
+        }
+
+        with patch("plotly.graph_objects.Figure.write_image") as mock_write:
+            with patch.object(os.path, "isfile", return_value=True):
+                result = graph.create_energy_consumption_graph(context)
+
+        self.assertEqual(result, "/tmp/test_graph_energy_graph.pdf")
+        mock_write.assert_called_once()
+
+    def test_create_energy_consumption_graph_returns_none_when_all_missing(self):
+        """Test that energy consumption graph returns None when all categories are missing."""
+        import os
+        from unittest.mock import patch
+
+        graph = NkGraph("/tmp/test_graph")
+        context = {
+            "Euer": "Ihr",
+            "energy_consumption_data": {
+                "Heizung": {"total_sect": None, "unit": None},
+                "Warmwasser": {"total_sect": None, "unit": None},
+                "Strom": {"total_sect": None, "unit": None},
             },
         }
 
@@ -182,9 +195,7 @@ class NkGraphTest(TestCase):
 
         with patch("plotly.graph_objects.Figure.write_image") as mock_write:
             with patch.object(os.path, "isfile", return_value=True):
-                graph.create_energy_timeseries_graph(
-                    data, "/tmp/test_ts_output.pdf", context
-                )
+                graph.create_energy_timeseries_graph(data, "/tmp/test_ts_output.pdf", context)
 
         mock_write.assert_called_once()
 
@@ -208,9 +219,7 @@ class NkGraphTest(TestCase):
 
         with patch("plotly.graph_objects.Figure.write_image") as mock_write:
             with patch.object(os.path, "isfile", return_value=True):
-                graph.create_energy_timeseries_graph(
-                    data, "/tmp/test_ts_output.pdf", context
-                )
+                graph.create_energy_timeseries_graph(data, "/tmp/test_ts_output.pdf", context)
 
         mock_write.assert_called_once()
         # Should include Heizung and Warmwasser but not Strom

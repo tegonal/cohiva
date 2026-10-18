@@ -296,6 +296,7 @@ class NkReportGenerator(ReportGenerator):
                     previous_data=self.previous_data,
                     section_areas=section_areas,
                     period_name=self.period_name,
+                    create_energy_graphs=bool(self.settings.get("Ausgabe:Energieverbrauch", True)),
                 )
                 self.log.append(
                     "Did accounting on server and got QR-Bill: %s" % bill.output_pdf_filename

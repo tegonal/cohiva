@@ -123,6 +123,12 @@ class BaseSettingsConfig:
                 show=True,
             ),
             CostConfigField(
+                "Ausgabe:Energieverbrauch",
+                CostConfigFieldTypes.BOOL,
+                verbose_name="Energieverbrauchs-Grafiken erstellen?",
+                show=True,
+            ),
+            CostConfigField(
                 "Vorperiode:Bezeichnung",
                 CostConfigFieldTypes.STRING,
                 verbose_name='Bezeichnung der Vorperiode z.B. "2022/2023"',
