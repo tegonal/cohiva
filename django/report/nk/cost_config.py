@@ -113,13 +113,13 @@ class BaseSettingsConfig:
             CostConfigField(
                 "Ausgabe:QR-Rechnungen",
                 CostConfigFieldTypes.BOOL,
-                verbose_name="PDFs/QR-Rechnungen erstellen und buchen?",
+                verbose_name="QR-Rechnungen erstellen/buchen (wenn kein Testlauf)?",
                 show=True,
             ),
             CostConfigField(
                 "Ausgabe:Plots",
                 CostConfigFieldTypes.BOOL,
-                verbose_name="Analyse-Plots erstellen?",
+                verbose_name="Übersicht-Grafiken erstellen (für interne Analyse)?",
                 show=True,
             ),
             CostConfigField(

@@ -328,6 +328,7 @@ class ReportInputDataAdmin(GenoBaseAdmin):
         "name",
         "description",
         "field_type",
+        "report",
         "item",
         "value",
         "show",

@@ -1,16 +1,17 @@
 import csv
 from operator import add
+from typing import TYPE_CHECKING
 
 from geno.utils import nformat
 
+if TYPE_CHECKING:
+    from report.nk.generator import NkReportGenerator
+
 
 class ExportCSV:
-    def __init__(self, nk_generator, filename=None):
+    def __init__(self, nk_generator: "NkReportGenerator", filename=None):
         self.filename = None
         self.nk = nk_generator
-        # output_filename = nk.get_output_filename(
-        #    "Abrechnung.csv", "NK-Abrechnung Übersicht", "Übersicht"
-        # )
         self.include_monthly = False
         self.include_percent = False
         self.cost_rows = []
@@ -19,7 +20,7 @@ class ExportCSV:
 
     def export(self):
         if not self.filename:
-            self.filename = self.nk.get_output_filename(
+            self.filename = self.nk.register_output_filename(
                 "Abrechnung.csv", "NK-Abrechnung Übersicht", "Übersicht"
             )
         self.get_data()

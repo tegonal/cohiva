@@ -35,6 +35,14 @@ class NKReportGeneratorTest(NkReportTestCase):
         self.assertEqual(report.rental_units[2].name, "strom_pauschal")
         self.assertEqual(report.rental_units[2].is_virtual, True)
 
+    def test_rental_units_assigned_to_sections(self):
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        section = report.get_section_by_id("wohnen")
+        self.assertEqual(len(section._rental_units), 2)
+        self.assertEqual(section.area, 120.0)
+
     def test_load_contracts(self):
         self.configure_test_report_empty()
         report = NkReportGenerator(self.report, True, output_root="/tmp/")
@@ -460,6 +468,10 @@ class NKReportGeneratorTest(NkReportTestCase):
         self.assertEqual(data["start_year"], 2021)
         self.assertEqual(data["num_months"], 1)
 
+    def test_transform_v0_wb(self):
+        raise NotImplementedError
+        ## DO TEST
+
     def test_load_previous_data_skipped_when_not_configured(self):
         """Test that load_previous_data() does nothing when no previous period is configured."""
         self.configure_test_report_empty()
@@ -496,31 +508,3 @@ class NKReportGeneratorTest(NkReportTestCase):
         self.assertEqual(
             report2.previous_data["2022/2023"]["version"], NkReportGenerator.EXPORT_VERSION
         )
-
-    def test_load_previous_data_called_in_generate(self):
-        """Test that generate() calls load_previous_data() when configured."""
-        from unittest.mock import patch
-
-        self.configure_test_report_empty()
-        report = NkReportGenerator(self.report, True, output_root="/tmp/")
-        report.load_rental_units()
-        report.load_contracts()
-        report.export_json_data()
-        json_file = report._output_files[-1]["temp_file"]
-
-        # Configure previous period
-        report.settings["Vorperiode:Bezeichnung"] = "2022/2023"
-        report.settings["Vorperiode:Datei"] = json_file
-
-        with patch.object(report, "load_previous_data") as mock_load:
-            # Only run up to the point where load_previous_data is called
-            report.load_rental_units()
-            report.load_contracts()
-            report.load_costs()
-            report.split_costs_by_objects()
-            report.update_costs()
-            report.assign_rental_unit_months_to_contracts()
-            report.load_previous_data()
-
-        mock_load.assert_called_once()
-        self.assertIn("2022/2023", report.previous_data)

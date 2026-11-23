@@ -68,14 +68,22 @@ class NkGraph:
         percent_values = []
         text_values = []
         for cat, unit in zip(categories, units):
-            percent = data[cat]["unit"] / data[cat]["total_sect"] * 100
+            if data[cat]["total_sect"] == 0:
+                percent = 0
+            else:
+                percent = data[cat]["unit"] / data[cat]["total_sect"] * 100
             percent_values.append(percent)
             diff_percent = percent - 100
             if diff_percent >= 0:
                 diff_str = "+%s" % nformat(diff_percent, 0)
             else:
                 diff_str = "%s" % nformat(diff_percent, 0)
-            text_values.append("%s %s<br>%s%%" % (nformat(data[cat]["unit"], 0), unit, diff_str))
+            if percent == 0:
+                text_values.append("%s %s" % (nformat(data[cat]["unit"], 0), unit))
+            else:
+                text_values.append(
+                    "%s %s<br>%s%%" % (nformat(data[cat]["unit"], 0), unit, diff_str)
+                )
 
         fig.add_trace(
             go.Bar(
@@ -226,12 +234,12 @@ class NkGraph:
 
 
 class NkOverviewGraph:
-    def __init__(self, categories, costs, rental_units, log, get_output_filename_function):
+    def __init__(self, categories, costs, rental_units, log, register_output_filename_function):
         self.categories = categories
         self.rental_units = rental_units
         self.costs = costs
         self.log = log
-        self.get_output_filename = get_output_filename_function
+        self.register_output_filename = register_output_filename_function
 
     @classmethod
     def create_plots(cls, nk):
@@ -454,7 +462,7 @@ class NkOverviewGraph:
                 plot_name = f"Grafik: NK pro Fläche ({section})"
             elif spec["relative_key"] == "rent_net":
                 plot_name = f"Grafik: NK in % der Nettomiete ({section})"
-            filename = self.get_output_filename(
+            filename = self.register_output_filename(
                 f"plots/nk_plot_{filename_part}.png", plot_name, "Übersicht"
             )
             # output = open(filename, 'w')
@@ -511,7 +519,7 @@ class NkOverviewGraph:
                 plotname = "diff_akonto"
                 plot_name = f"Grafik: Differenz zu Akonto in CHF ({section})"
             filename_part = f"{plotname}{tag}_{section}"
-            filename = self.get_output_filename(
+            filename = self.register_output_filename(
                 f"plots/nk_plot_{filename_part}.png", plot_name, "Übersicht"
             )
             # output = open(filename, 'w')

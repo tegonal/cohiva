@@ -66,13 +66,11 @@ class NkBill:
         total_building_costs: float,
         context: dict = None,
         previous_data: dict = None,
-        section_areas: dict = None,
         period_name: str = None,
         create_energy_graphs: bool = True,
     ):
         self.costs = costs
         self.previous_data = previous_data or {}
-        self.section_areas = section_areas or {}
         self.period_name = period_name
         self.create_energy_graphs = create_energy_graphs
         if self.previous_data:
@@ -145,73 +143,42 @@ class NkBill:
         If a cost category is not present in the report, both values are
         ``None`` (distinguishing "missing" from "zero").
         """
-        heating_cost, warmwater_cost, electricity_cost = self._get_energy_costs(costs)
-        section_area = self.section_areas.get(ru.section.id, 0) if ru.section else 0
-        if section_area == 0:
-            section_area = 1  # Avoid division by zero
-        ru_area = ru.area if ru.area else 1  # Avoid division by zero
+        heating_costs, warmwater_costs, electricity_costs = self._get_energy_costs(costs)
 
-        data = {
-            "Heizung": {"total_sect": None, "unit": None},
-            "Warmwasser": {"total_sect": None, "unit": None},
-            "Strom": {"total_sect": None, "unit": None},
+        return {
+            "Heizung": self._build_energy_consumption_data_item(heating_costs, ru),
+            "Warmwasser": self._build_energy_consumption_data_item(warmwater_costs, ru),
+            "Strom": self._build_energy_consumption_data_item(electricity_costs, ru),
         }
 
-        if warmwater_cost:
-            sect_ww = warmwater_cost.section_values.get(ru.section.id, {})
-            sect_ww_weight = sect_ww.get(NkCostValueType.USAGE_WEIGHT, {})
-            data["Warmwasser"]["total_sect"] = (
-                sect_ww_weight.amount / section_area * 100
-                if sect_ww_weight and sect_ww_weight.amount
-                else 0
-            )
-            data["Warmwasser"]["unit"] = (
-                warmwater_cost._get_assigned_amount(
-                    NkCostValueType.USAGE_WEIGHT, self.contract, ru
-                )
-                / ru_area
-                * 100
-            )
-
-        if heating_cost:
-            sect_h = heating_cost.section_values.get(ru.section.id, {})
-            sect_h_weight = sect_h.get(NkCostValueType.USAGE_WEIGHT, {})
-            data["Heizung"]["total_sect"] = (
-                sect_h_weight.amount / section_area * 100
-                if sect_h_weight and sect_h_weight.amount
-                else 0
-            )
-            data["Heizung"]["unit"] = (
-                heating_cost._get_assigned_amount(NkCostValueType.USAGE_WEIGHT, self.contract, ru)
-                / ru_area
-                * 100
-            )
-
-        if electricity_cost:
-            building_total_kwh = electricity_cost._building_totals.get("total", {}).get("kwh", 0)
-            data["Strom"]["total_sect"] = building_total_kwh / section_area * 100
-            assigned_strom = electricity_cost.get_assigned_amounts(
-                electricity_cost._strom_data.get(ru.id, {}), self.contract, ru
-            )
-            data["Strom"]["unit"] = assigned_strom.get("kwh_total", 0) / ru_area * 100
-
-        return data
+    def _build_energy_consumption_data_item(self, costs: list[NkCost], ru: NkRentalUnit):
+        if not costs or not ru.section or not ru.section.id:
+            return {"total_sect": None, "unit": None}
+        sect_sum = 0
+        unit_sum = 0
+        for cost in costs:
+            sect_sum += cost.get_section_usage(ru.section)
+            unit_sum += cost.get_assigned_usage(self.contract, ru)
+        return {
+            "total_sect": sect_sum / ru.section.area * 100 if ru.section.area else 0,
+            "unit": unit_sum / ru.area * 100 if ru.area else 0,
+        }
 
     @staticmethod
-    def _get_energy_costs(costs: list[NkCost]):
+    def _get_energy_costs(costs: list[NkCost]) -> tuple[list, list, list]:
         """Find the costs needed for energy consumption graphs."""
-        heating_cost = None
-        warmwater_cost = None
-        electricity_cost = None
+        heating_costs = []
+        warmwater_costs = []
+        electricity_costs = []
         for cost in costs:
             if cost.cost_type_id == "vewa":
                 if getattr(cost, "vewa_category", None) == NkCostVEWACategories.HEAT_HEATING:
-                    heating_cost = cost
+                    heating_costs.append(cost)
                 elif getattr(cost, "vewa_category", None) == NkCostVEWACategories.HEAT_WATER:
-                    warmwater_cost = cost
+                    warmwater_costs.append(cost)
             elif cost.cost_type_id == "zev_stromallmend":
-                electricity_cost = cost
-        return heating_cost, warmwater_cost, electricity_cost
+                electricity_costs.append(cost)
+        return heating_costs, warmwater_costs, electricity_costs
 
     def _create_rental_unit_files(self, context, ru):
         if not self.odt_bill_template:
@@ -592,7 +559,7 @@ class NkBill:
         for ru_files in self.rental_unit_files:
             pdfgen.append_pdf_file(
                 odt2pdf(ru_files["odt_file"]),
-                merge_pdfs_on_last_page=ru_files.get("graph_files", []),
+                merge_pdfs_on_last_page=list(ru_files.get("graph_files", {}).values()),
                 transform={"tx": 60, "ty": 560, "dy": -250, "scale": 0.7},
             )
 

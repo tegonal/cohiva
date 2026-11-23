@@ -59,7 +59,7 @@ class NkCost:
     def __init__(self, report_generator: "NkReportGenerator", cost_config: dict):
         self.generator = report_generator
         self.total_values: dict[NkCostValueType, NkCostValue] = {}
-        self.section_values: dict[int, dict[NkCostValueType, NkCostValue]] = {}
+        self.section_values: dict[str, dict[NkCostValueType, NkCostValue]] = {}
         self.rental_unit_values: dict[int, dict[NkCostValueType, NkCostValue]] = {}
         self.add_value_type(NkCostValueType.COST, "Kosten", "CHF")
         self.add_value_type(NkCostValueType.WEIGHT, "Gewichtung", "")
@@ -423,8 +423,12 @@ class NkCost:
     def _get_building_amount(self, value_type: NkCostValueType):
         return self.total_values[value_type].amount
 
-    def get_section_cost(self, section):
+    def get_section_cost(self, section: "NkSection"):
         return self._get_section_amount(section, NkCostValueType.COST)
+
+    def get_section_usage(self, section: "NkSection"):
+        """The base class does not know about usage. Overwrite this in child classes."""
+        return 0
 
     def _get_section_amount(self, section: "NkSection", value_type: NkCostValueType):
         return self.section_values[section.id][value_type].amount

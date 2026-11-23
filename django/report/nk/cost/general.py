@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING
 
 from geno.utils import nformat
 
+from ..section import NkSection
 from .base import NkCost, NkCostValueType
 
 if TYPE_CHECKING:
@@ -65,6 +66,9 @@ class NkTotalCost(NkCost):
         self, contract: "NkContract", rental_unit: "NkRentalUnit | None" = None
     ):
         return self._get_assigned_amount(NkCostValueType.USAGE, contract, rental_unit)
+
+    def get_section_usage(self, section: NkSection):
+        return self._get_section_amount(section, NkCostValueType.USAGE)
 
     def get_building_usage(self):
         return self._get_building_amount(NkCostValueType.USAGE)

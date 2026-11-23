@@ -2,6 +2,8 @@ import datetime
 import json
 import os
 import shutil
+from copy import deepcopy
+from pathlib import Path
 
 from django.conf import settings
 from django.db.models import Q
@@ -23,7 +25,7 @@ from report.nk.cost import NkCost
 from report.nk.cost_config import BaseSettingsConfig, CostConfig
 from report.nk.export_csv import ExportCSV
 from report.nk.rental_unit import NkRentalUnit, NkVirtualRentalUnitId
-from report.nk.section import NK_SECTIONS, get_section_by_id
+from report.nk.section import NK_DEFAULT_SECTIONS
 
 # Section weights that were hard-coded. Now the weights are loaded from
 # RentalUNitSectionWeights
@@ -119,7 +121,8 @@ class NkReportGenerator(ReportGenerator):
         self.dates: list[dict[str, datetime.date]] = self.init_dates()
 
         self.costs: list[NkCost] = []
-        self.rental_units = []
+        self.rental_units: list[NkRentalUnit] = []
+        self.sections = self._init_sections()
         self.building = None
         self.contracts: list[NkContract] = []
 
@@ -253,19 +256,12 @@ class NkReportGenerator(ReportGenerator):
         self.export_contract_output()
 
         self.load_previous_data()
-        self.create_bills()
         if self.create_bill_documents:
             self.create_bills()
         self.finalize_output()
 
     def create_bills(self):
         total_building_costs = self.get_cost_sum()
-        section_areas = {}
-        for ru in self.rental_units:
-            if not ru.is_virtual and ru.section:
-                if ru.section.id not in section_areas:
-                    section_areas[ru.section.id] = 0
-                section_areas[ru.section.id] += ru.area
         for contract in self.contracts:
             if (
                 self.limit_bills_to_contract_ids
@@ -283,7 +279,7 @@ class NkReportGenerator(ReportGenerator):
             )
             filename = f"Nebenkosten-{contract.get_ru_list_string()}-{contract}.pdf"
             bill.set_output_filename(
-                self.get_output_filename(
+                self.register_output_filename(
                     f"bills/{filename}",
                     filename,
                     "Abrechnungen",
@@ -296,7 +292,6 @@ class NkReportGenerator(ReportGenerator):
                     total_building_costs,
                     self.get_context(),
                     previous_data=self.previous_data,
-                    section_areas=section_areas,
                     period_name=self.period_name,
                     create_energy_graphs=bool(self.settings.get("Ausgabe:Energieverbrauch", True)),
                 )
@@ -370,7 +365,9 @@ class NkReportGenerator(ReportGenerator):
         self.building = units.first().building
         for unit in units:
             try:
-                self.rental_units.append(NkRentalUnit.from_rental_unit(unit, self))
+                nk_rental_unit = NkRentalUnit.from_rental_unit(unit, self)
+                self.rental_units.append(nk_rental_unit)
+                nk_rental_unit.section.assign_rental_unit(nk_rental_unit)
             except ValueError as e:
                 self.log.append(
                     f'WARNUNG: Ignoriere Objekt "{unit.name}" wegen fehlenden Daten: {e}'
@@ -386,21 +383,21 @@ class NkReportGenerator(ReportGenerator):
                     id=NkVirtualRentalUnitId.COMMON,
                     name="allg",
                     is_virtual=True,
-                    section=get_section_by_id("allgemein"),
+                    section=self.get_section_by_id("allgemein"),
                 ),
                 # "Virtual" rental unit to collect "Pauschale NK"
                 NkRentalUnit(
                     id=NkVirtualRentalUnitId.NK_FLAT,
                     name="pauschal",
                     is_virtual=True,
-                    section=get_section_by_id("lager"),
+                    section=self.get_section_by_id("lager"),
                 ),
                 # "Virtual" rental unit to collect "Pauschale Strom"
                 NkRentalUnit(
                     id=NkVirtualRentalUnitId.ELECTRICITY_FLAT,
                     name="strom_pauschal",
                     is_virtual=True,
-                    section=get_section_by_id("lager"),
+                    section=self.get_section_by_id("lager"),
                 ),
             ]
         )
@@ -596,8 +593,12 @@ class NkReportGenerator(ReportGenerator):
         else:
             self._output_text[name]["lines"].append(text)
 
-    def get_output_filename(self, filename, name, group, regeneration_data=None):
+    def register_output_filename(self, filename, name, group, regeneration_data=None):
         temp_out_file = f"{self.output_dir}/{filename}"
+        if any(f.get("temp_file") == temp_out_file for f in self._output_files):
+            raise KeyError(
+                f"There is already an output file registered with that name: {filename}"
+            )
         self._output_files.append(
             {
                 "temp_file": temp_out_file,
@@ -627,11 +628,13 @@ class NkReportGenerator(ReportGenerator):
 
     def add_output_files_to_report(self, update=False):
         for outfile in self._output_files:
-            filename = os.path.basename(outfile["temp_file"])
-            ext = os.path.splitext(filename)[1][1:]
+            path = Path(outfile["temp_file"])
+            filename = path.name
+            ext = path.suffix[1:]  # Remove the period, e.g. ".csv" -> "csv"
             if outfile["temp_file"].startswith(self.output_dir):
                 ## Move temporary file
-                os.replace(outfile["temp_file"], f"{self.root}/{filename}")
+                print(f"Move: {outfile['temp_file']} => {self.root}/{filename}")
+                shutil.move(outfile["temp_file"], f"{self.root}/{filename}")
             else:
                 raise ValueError(f"Output file with invalid path: {outfile['temp_file']}")
             output = None
@@ -693,9 +696,8 @@ class NkReportGenerator(ReportGenerator):
             dates.append({"start": start_date.date(), "end": end_date.date()})
         return dates
 
-    @property
-    def sections(self):
-        return NK_SECTIONS
+    def _init_sections(self):
+        return deepcopy(NK_DEFAULT_SECTIONS)
 
     @property
     def period_start(self):
@@ -756,13 +758,19 @@ class NkReportGenerator(ReportGenerator):
             return self.get_rental_unit_by_name("strom_pauschal")
         raise ValueError(f"Rental unit {name} not found.")
 
+    def get_section_by_id(self, section_id: str):
+        for section in self.sections:
+            if section.id == section_id:
+                return section
+        return None
+
     def to_json(self):
         return {
             "version": self.EXPORT_VERSION,
             "created_at": timezone.localtime(timezone.now()).isoformat(),
             "report_name": self.report.name,
             "report_id": self.report.id,
-            "task_id": self.report.task_id,
+            "task_id": str(self.report.task_id),
             "base_url": settings.BASE_URL,
             "start_year": self.start_year,
             "start_month": self.start_month,
@@ -787,7 +795,7 @@ class NkReportGenerator(ReportGenerator):
 
     def export_json_data(self):
         data = self.to_json()
-        filename = self.get_output_filename("data.json", "Rohdaten", "Rohdaten")
+        filename = self.register_output_filename("data.json", "Rohdaten", "Rohdaten")
         with open(filename, "w") as f:
             json.dump(data, f, indent=2)
 
@@ -830,7 +838,7 @@ class NkReportGenerator(ReportGenerator):
         with open(filepath) as f:
             data = json.load(f)
 
-        version = data.get("version", 1)
+        version = data.get("version", 0)
         data = self._transform_previous_data(data, version)
 
         if period_key is None:
@@ -850,12 +858,8 @@ class NkReportGenerator(ReportGenerator):
         Override or extend this method when a new ``EXPORT_VERSION`` is
         introduced that is not backwards-compatible.
         """
-        if version == self.EXPORT_VERSION:
-            return data
-
-        if version == 0 or "version" not in data:
-            data = self._transform_v0_to_v1(data)
-
+        if version == 0:
+            return self._transform_v0_to_v1(data)
         return data
 
     def _transform_v0_to_v1(self, data):
@@ -998,12 +1002,8 @@ class NkReportGenerator(ReportGenerator):
             "cost_type_id": cost_type_id,
             "name": cost.get("name"),
             "billing_group": cost.get("billing_group", cost.get("name")),
-            "monthly_weights_key": cost.get(
-                "monthly_weights", cost.get_default_monthly_weights_key()
-            ),
-            "section_weights_key": cost.get(
-                "section_weights", cost.get_default_section_weights.key()
-            ),
+            "monthly_weights_key": cost.get("monthly_weights", "default"),
+            "section_weights_key": cost.get("section_weights", "default"),
             "warnings": [],
             "total_values": {},
             "section_values": {},

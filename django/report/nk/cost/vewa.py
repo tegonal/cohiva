@@ -422,17 +422,31 @@ class NkCostVEWA(NkCommonCostMixin, NkMeasurementDataMixin, NkTotalCost):
         ret = super().get_building_cost()
         return ret + self._get_building_amount(NkCostValueType.USAGE_COST)
 
+    def get_building_usage(self):
+        return self._get_building_amount(NkCostValueType.USAGE_USAGE)
+
     def get_section_cost(self, section: "NkSection"):
         ret = super().get_section_cost(section)
         return ret + self._get_section_amount(section, NkCostValueType.USAGE_COST)
+
+    def get_section_usage(self, section: "NkSection"):
+        return self._get_section_amount(section, NkCostValueType.USAGE_USAGE)
 
     def get_rental_unit_cost(self, rental_unit: "NkRentalUnit", include_common=False):
         ret = super().get_rental_unit_cost(rental_unit, include_common)
         return ret + self._get_rental_unit_amount(rental_unit, NkCostValueType.USAGE_COST)
 
+    def get_rental_unit_usage(self, rental_unit: "NkRentalUnit"):
+        return self._get_rental_unit_amount(rental_unit, NkCostValueType.USAGE_USAGE)
+
     def get_assigned_cost(self, contract: "NkContract", rental_unit: "NkRentalUnit | None" = None):
         ret = super().get_assigned_cost(contract, rental_unit)
         return ret + self._get_assigned_amount(NkCostValueType.USAGE_COST, contract, rental_unit)
+
+    def get_assigned_usage(
+        self, contract: "NkContract", rental_unit: "NkRentalUnit | None" = None
+    ):
+        return self._get_assigned_amount(NkCostValueType.USAGE_USAGE, contract, rental_unit)
 
     def get_export_cost_row(self, include_percent=False):
         row = self._get_export_row(

@@ -7,7 +7,7 @@ from geno.models import Building, RentalUnit
 if TYPE_CHECKING:
     from report.nk.contract import NkContract
     from report.nk.generator import NkReportGenerator
-from report.nk.section import NkSection, get_section_by_id
+from report.nk.section import NkSection, map_rental_unit_to_section
 
 
 class NkVirtualRentalUnitId:
@@ -41,7 +41,7 @@ class NkRentalUnit:
     @classmethod
     def from_rental_unit(cls, unit: RentalUnit, nkg: "NkReportGenerator"):
         label = cls.get_label(unit)
-        section = cls.map_unit_to_section(unit)
+        section = map_rental_unit_to_section(unit, nkg)
         if not section:
             raise ValueError("Keine Bereichs-Zuordnung")
         is_allgemein = cls.is_rental_unit_allgemein(unit)
@@ -89,32 +89,6 @@ class NkRentalUnit:
         obj.contract_ids = []
         obj.load_custom_weights(unit)
         return obj
-
-    @classmethod
-    def map_unit_to_section(cls, ru: RentalUnit):
-        section = None
-        # Default is mapping by rental type
-        if ru.rental_type in ("Wohnung", "Grosswohnung", "Zimmer", "Selbstausbau"):
-            section = get_section_by_id("wohnen")
-        elif ru.rental_type in ("Gewerbe", "Hobby"):
-            section = get_section_by_id("gewerbe")
-        elif ru.rental_type in ("Lager",):
-            section = get_section_by_id("lager")
-
-        # Handle special cases by label, TODO: Get this from configuration
-        if ru.label in ("Dachküche",):
-            section = get_section_by_id("wohnen")
-        elif ru.label in (
-            "Teeküche",
-            "Lückenraum Holliger rechts",
-            "Lückenraum Holliger links",
-            "Quartierraum Holliger",
-        ):
-            section = get_section_by_id("gewerbe")
-        elif ru.label in ("Lagerraum", "Lagerabteil"):
-            section = get_section_by_id("lager")
-
-        return section
 
     @classmethod
     def is_rental_unit_allgemein(cls, ru: RentalUnit):

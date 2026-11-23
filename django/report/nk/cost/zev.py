@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from geno.utils import nformat
 from report.nk.rental_unit import NkVirtualRentalUnitId
 
+from ..section import NkSection
 from .base import NkCommonCostMixin, NkCost, NkCostValueType, NkMeasurementDataMixin
 
 if TYPE_CHECKING:
@@ -197,6 +198,14 @@ class NkCostZEVStromallmend(NkCommonCostMixin, NkMeasurementDataMixin, NkCost):
             # self.rental_unit_values[ru.id][NkCostValueType.COST].amount = sum(d["chf_total"])
             self.rental_unit_values[ru.id][NkCostValueType.USAGE].amount = sum(d["kwh_total"])
             self.rental_unit_values[ru.id][NkCostValueType.COST].monthly_amounts = d["chf_total"]
+            if ru.section:
+                self.section_values[ru.section.id][NkCostValueType.USAGE].amount += sum(
+                    d["kwh_total"]
+                )
+                for month in range(self.generator.num_months):
+                    self.section_values[ru.section.id][NkCostValueType.COST].monthly_amounts[
+                        month
+                    ] += d["chf_total"][month]
 
         # Set common costs from virtual rental unit "allg" (Allgemeinstrom)
         self.set_common_costs(
@@ -210,6 +219,17 @@ class NkCostZEVStromallmend(NkCommonCostMixin, NkMeasurementDataMixin, NkCost):
         self._calculate_weights()
         self._split_common_costs()
         self._aggregate_monthly_amounts()
+
+    def get_assigned_usage(
+        self, contract: "NkContract", rental_unit: "NkRentalUnit | None" = None
+    ):
+        return self._get_assigned_amount(NkCostValueType.USAGE, contract, rental_unit)
+
+    def get_section_usage(self, section: NkSection):
+        return self._get_section_amount(section, NkCostValueType.USAGE)
+
+    def get_building_usage(self):
+        return self._get_building_amount(NkCostValueType.USAGE)
 
     def _get_context(self, ru: "NkRentalUnit", contract: "NkContract") -> dict:
         """Return Stromkosten detail variables for the ODT bill template."""
