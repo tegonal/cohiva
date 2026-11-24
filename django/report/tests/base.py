@@ -34,7 +34,12 @@ class ReportTestCase(BaseTestCase):
 
 
 class NkReportTestCase(ReportTestCase):
-    def configure_test_report_empty(self):
+    # References that will be used by the test data setup.
+    filer_previous_data = None
+    filer_template_qrbill = None
+    filer_template_akonto = None
+
+    def configure_test_report_empty(self, with_previous_data: bool = False):
         self.report_config = ReportConfiguration.objects.create(
             name="Test Report Config",
             report_type="NK",
@@ -51,8 +56,9 @@ class NkReportTestCase(ReportTestCase):
         self._add_input(item, "Startjahr", 2023)
         self._add_input(item, "Ausgabe:LimitiereVertragsIDs", "")
         # self._add_input(item, "Ausgabe:LimitiereVertragsIDs", "[ 11 ]", "json")
-        # self._add_input(item, "Vorperiode:Bezeichnung", "2022/2023")
-        # self._add_input(item, "Vorperiode:Datei", "filer:26", "file")
+        if with_previous_data:
+            self._add_input(item, "Vorperiode:Bezeichnung", "[Test Vorperiode]")
+            self._add_input(item, "Vorperiode:Datei", f"filer:{self.filer_previous_data.id}")
         self._add_input(item, "Ausgabe:QR-Rechnungen", False)
         self._add_input(item, "Ausgabe:Plots", False)
         self._add_input(item, "Vorlage:Abrechnung", f"filer:{self.filer_template_qrbill.id}")
@@ -163,8 +169,8 @@ class NkReportTestCase(ReportTestCase):
                 weight_12=weights[12],
             )
 
-    def configure_test_report_wb_reference(self):
-        self.configure_test_report_empty()
+    def configure_test_report_wb_reference(self, with_previous_data: bool = False):
+        self.configure_test_report_empty(with_previous_data)
 
         item = self._add_report_item(
             "Hauswartung_ServiceHeizungLüftung",

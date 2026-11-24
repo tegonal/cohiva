@@ -23,9 +23,9 @@ class NkGraphTest(TestCase):
         context = {
             "Euer": "Ihr",
             "energy_consumption_data": {
-                "Heizung": {"total_sect": 100.0, "unit": 80.0},
-                "Warmwasser": {"total_sect": 50.0, "unit": 60.0},
-                "Strom": {"total_sect": 200.0, "unit": 150.0},
+                "Heizung": {"section_normalized": 100.0, "unit_normalized": 80.0},
+                "Warmwasser": {"section_normalized": 50.0, "unit_normalized": 60.0},
+                "Strom": {"section_normalized": 200.0, "unit_normalized": 150.0},
             },
         }
 
@@ -49,9 +49,9 @@ class NkGraphTest(TestCase):
             previous_period_name="2022/2023",
         )
         data = {
-            "Heizung": {"prev": 1000, "curr": 1200},
-            "Warmwasser": {"prev": 500, "curr": 600},
-            "Strom": {"prev": 2000, "curr": 1800},
+            "Heizung": {"prev": {"unit": 1000}, "curr": {"unit": 1200}},
+            "Warmwasser": {"prev": {"unit": 500}, "curr": {"unit": 600}},
+            "Strom": {"prev": {"unit": 2000}, "curr": {"unit": 1800}},
             "months_prev": 12,
             "months": 12,
         }
@@ -73,8 +73,8 @@ class NkGraphTest(TestCase):
 
         graph = NkGraph("/tmp/test_ts")
         data = {
-            "Warmwasser": {"prev": 500, "curr": 600},
-            "Strom": {"prev": 2000, "curr": 1800},
+            "Warmwasser": {"prev": {"unit": 500}, "curr": {"unit": 600}},
+            "Strom": {"prev": {"unit": 2000}, "curr": {"unit": 1800}},
             "months_prev": 12,
             "months": 12,
         }
@@ -120,9 +120,9 @@ class NkGraphTest(TestCase):
         context = {
             "Euer": "Ihr",
             "energy_consumption_data": {
-                "Heizung": {"total_sect": None, "unit": None},  # Missing cost
-                "Warmwasser": {"total_sect": 50.0, "unit": 60.0},
-                "Strom": {"total_sect": 200.0, "unit": 150.0},
+                "Heizung": {"section_normalized": None, "unit_normalized": None},  # Missing cost
+                "Warmwasser": {"section_normalized": 50.0, "unit_normalized": 60.0},
+                "Strom": {"section_normalized": 200.0, "unit_normalized": 150.0},
             },
         }
 
@@ -142,9 +142,12 @@ class NkGraphTest(TestCase):
         context = {
             "Euer": "Ihr",
             "energy_consumption_data": {
-                "Heizung": {"total_sect": 100.0, "unit": 0},  # Exists but zero usage
-                "Warmwasser": {"total_sect": 50.0, "unit": 60.0},
-                "Strom": {"total_sect": 200.0, "unit": 150.0},
+                "Heizung": {
+                    "section_normalized": 100.0,
+                    "unit_normalized": 0,
+                },  # Exists but zero usage
+                "Warmwasser": {"section_normalized": 50.0, "unit_normalized": 60.0},
+                "Strom": {"section_normalized": 200.0, "unit_normalized": 150.0},
             },
         }
 
@@ -164,9 +167,9 @@ class NkGraphTest(TestCase):
         context = {
             "Euer": "Ihr",
             "energy_consumption_data": {
-                "Heizung": {"total_sect": None, "unit": None},
-                "Warmwasser": {"total_sect": None, "unit": None},
-                "Strom": {"total_sect": None, "unit": None},
+                "Heizung": {"section_normalized": None, "unit_normalized": None},
+                "Warmwasser": {"section_normalized": None, "unit_normalized": None},
+                "Strom": {"section_normalized": None, "unit_normalized": None},
             },
         }
 
@@ -184,7 +187,7 @@ class NkGraphTest(TestCase):
 
         graph = NkGraph("/tmp/test_ts")
         data = {
-            "Warmwasser": {"prev": 500, "curr": 600},
+            "Warmwasser": {"prev": {"unit": 500}, "curr": {"unit": 600}},
             "months_prev": 12,
             "months": 12,
         }
@@ -206,9 +209,9 @@ class NkGraphTest(TestCase):
 
         graph = NkGraph("/tmp/test_ts")
         data = {
-            "Heizung": {"prev": 0, "curr": 1200},  # Only current
-            "Warmwasser": {"prev": 500, "curr": 0},  # Only previous
-            "Strom": {"prev": 0, "curr": 0},  # Neither
+            "Heizung": {"prev": {"unit": 0}, "curr": {"unit": 1200}},  # Only current
+            "Warmwasser": {"prev": {"unit": 500}, "curr": {"unit": 0}},  # Only previous
+            "Strom": {"prev": {"unit": 0}, "curr": {"unit": 0}},  # Neither
             "months_prev": 12,
             "months": 12,
         }

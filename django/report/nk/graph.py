@@ -35,11 +35,11 @@ class NkGraph:
             ("Warmwasser", "m³"),
             ("Strom", "kWh"),
         ):
-            total_sect = data[cat]["total_sect"]
+            total_sect = data[cat]["section_normalized"]
             if total_sect is not None:
                 categories.append(cat)
                 total_sect_values.append(100)  # Reference is always 100%
-                unit_values.append(data[cat]["unit"])
+                unit_values.append(data[cat]["unit_normalized"])
                 units.append(unit_label)
 
         if not categories:
@@ -55,7 +55,7 @@ class NkGraph:
                 y=total_sect_values,
                 name="Alle Wohnungen (pro 100 m²)",
                 text=[
-                    "%s %s" % (nformat(data[cat]["total_sect"], 0), unit)
+                    "%s %s" % (nformat(data[cat]["section_normalized"], 0), unit)
                     for cat, unit in zip(categories, units)
                 ],
                 marker_color="white",
@@ -68,10 +68,10 @@ class NkGraph:
         percent_values = []
         text_values = []
         for cat, unit in zip(categories, units):
-            if data[cat]["total_sect"] == 0:
+            if data[cat]["section_normalized"] == 0:
                 percent = 0
             else:
-                percent = data[cat]["unit"] / data[cat]["total_sect"] * 100
+                percent = data[cat]["unit_normalized"] / data[cat]["section_normalized"] * 100
             percent_values.append(percent)
             diff_percent = percent - 100
             if diff_percent >= 0:
@@ -79,10 +79,10 @@ class NkGraph:
             else:
                 diff_str = "%s" % nformat(diff_percent, 0)
             if percent == 0:
-                text_values.append("%s %s" % (nformat(data[cat]["unit"], 0), unit))
+                text_values.append("%s %s" % (nformat(data[cat]["unit_normalized"], 0), unit))
             else:
                 text_values.append(
-                    "%s %s<br>%s%%" % (nformat(data[cat]["unit"], 0), unit, diff_str)
+                    "%s %s<br>%s%%" % (nformat(data[cat]["unit_normalized"], 0), unit, diff_str)
                 )
 
         fig.add_trace(
@@ -114,7 +114,9 @@ class NkGraph:
             raise RuntimeError(f"Could not write {output_filename}")
         return output_filename
 
-    def create_energy_timeseries_graph(self, data, output_filename, context, extra_text=None):
+    def create_energy_timeseries_graph(
+        self, data, output_filename, context, extra_text=None, selector="unit"
+    ):
         data_x = []
         data_y_prev = []
         data_y = []
@@ -131,8 +133,8 @@ class NkGraph:
             prev = data[cat].get("prev")
             curr = data[cat].get("curr")
             # Treat None (missing) the same as 0 for percentage calculation
-            prev_val = prev if prev is not None else 0
-            curr_val = curr if curr is not None else 0
+            prev_val = prev.get(selector, 0) if prev is not None else 0
+            curr_val = curr.get(selector, 0) if curr is not None else 0
             percent_prev = 0
             percent_curr = 0
             if prev_val:

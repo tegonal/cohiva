@@ -25,11 +25,17 @@ logger = logging.getLogger("report.nk")
 
 class NkBill:
     def __init__(
-        self, contract: NkContract, billing_date: datetime.date, output_dir: str, dry_run=True
+        self,
+        contract: NkContract,
+        billing_date: datetime.date,
+        num_months: int,
+        output_dir: str,
+        dry_run=True,
     ):
         self.contract = contract
         self.billing_date = billing_date
         self.invoice_date = datetime.date.today()
+        self.num_months = num_months
         self.invoice_id = None
         self.dry_run = dry_run
         self.output_dir = output_dir
@@ -43,7 +49,7 @@ class NkBill:
         self.akonto_recommendation_qr_filename = None
         self.regenerate_invoice_id = None
         self.virtual_contract_account = self._get_virtual_contract_account()
-        self.rental_units_data = {}
+        self.rental_units_data: dict[int, dict] = {}
 
     @property
     def dry_run_tag(self):
@@ -64,6 +70,7 @@ class NkBill:
         self,
         costs: list[NkCost],
         total_building_costs: float,
+        num_months,
         context: dict = None,
         previous_data: dict = None,
         period_name: str = None,
@@ -137,9 +144,10 @@ class NkBill:
         return context
 
     def _build_energy_consumption_data(self, costs: list[NkCost], ru: NkRentalUnit):
-        """Build energy consumption data for graphs, per 100 m².
+        """Build energy consumption data for graphs, absolute and normalized per 100 m².
 
-        Returns a dict where each category has ``total_sect`` and ``unit``.
+        Returns a dict where each category has ``building``, ``section`` and ``unit``, as well as
+        ``(building|section|unit)_normalized``.
         If a cost category is not present in the report, both values are
         ``None`` (distinguishing "missing" from "zero").
         """
@@ -153,15 +161,28 @@ class NkBill:
 
     def _build_energy_consumption_data_item(self, costs: list[NkCost], ru: NkRentalUnit):
         if not costs or not ru.section or not ru.section.id:
-            return {"total_sect": None, "unit": None}
+            return {
+                "building": None,
+                "section": None,
+                "unit": None,
+                "building_normalized": None,
+                "section_normalized": None,
+                "unit_normalized": None,
+            }
+        building_sum = 0
         sect_sum = 0
         unit_sum = 0
         for cost in costs:
+            building_sum += cost.get_building_usage()
             sect_sum += cost.get_section_usage(ru.section)
             unit_sum += cost.get_assigned_usage(self.contract, ru)
         return {
-            "total_sect": sect_sum / ru.section.area * 100 if ru.section.area else 0,
-            "unit": unit_sum / ru.area * 100 if ru.area else 0,
+            "building": building_sum,
+            "section": sect_sum,
+            "unit": unit_sum,
+            "building_normalized": 0,
+            "section_normalized": sect_sum / ru.section.area * 100 if ru.section.area else 0,
+            "unit_normalized": unit_sum / ru.area * 100 if ru.area else 0,
         }
 
     @staticmethod
@@ -217,46 +238,40 @@ class NkBill:
                 graph_files["energy_consumption_graph"] = output_filename
         return graph_files
 
-    def _create_timeseries(self, contract, ru, context, file_prefix):
+    def _get_previous_contract(self, period_key: str, contract_id: int) -> dict | None:
+        for contract in self.previous_data[period_key]["contracts"]:
+            if contract["id"] == contract_id:
+                return contract
+        return None
+
+    def _create_timeseries(self, contract, ru, context, file_prefix) -> dict | None:
         if not self.previous_data:
             return None
 
         period_key = next(iter(self.previous_data))
-        prev_data = self.previous_data[period_key]
 
-        # Find contract in previous data
-        prev_contract = None
-        for c in prev_data.get("contracts", []):
-            if c["id"] == contract.id:
-                prev_contract = c
-                break
-
-        if not prev_contract:
+        prev_contract = self._get_previous_contract(period_key, contract.id)
+        if prev_contract is None:
+            logger.warning(f"Contract {contract.id} not found in previous period.")
             return None
 
-        # Check if rental unit was in previous contract
-        if ru.id not in prev_contract.get("rental_unit_ids", []):
+        if prev_contract.get("bill"):
+            prev_rental_units_data = prev_contract["bill"].get("rental_units_data") or {}
+        else:
+            logger.warning(
+                f"The contract {contract.id} is missing bill data for the previous period."
+            )
             return None
-
-        # Find costs in previous data
-        prev_heating_cost = self._find_prev_cost(
-            prev_data, "vewa", vewa_category=NkCostVEWACategories.HEAT_HEATING.value
-        )
-        prev_ww_cost = self._find_prev_cost(
-            prev_data, "vewa", vewa_category=NkCostVEWACategories.HEAT_WATER.value
-        )
-        prev_zev_cost = self._find_prev_cost(prev_data, "zev_stromallmend")
-
-        # Get current costs
-        heating_cost, ww_cost, zev_cost = self._get_energy_costs(self.costs)
-
-        # Determine number of months
-        curr_months = (
-            len(contract.rental_units[0].assigned_contract_per_month or {})
-            if contract.rental_units
-            else 12
-        )
-        prev_months = len(prev_data.get("dates", []))
+        if ru.id not in prev_rental_units_data:
+            logger.warning(
+                f"Rental unit {ru.id} not found in previous period for contract {contract.id}."
+            )
+            return None
+        if ru.id not in self.rental_units_data:
+            logger.warning(
+                f"Rental unit {ru.id} not found in current period for contract {contract.id}."
+            )
+            return None
 
         previous_period_name = period_key
         graph = NkGraph(
@@ -266,209 +281,50 @@ class NkBill:
         )
         graph_files = {}
 
-        # Unit timeseries
-        graph_data = {
-            "months_prev": prev_months,
-            "months": curr_months,
+        # Determine number of months
+        prev_num_months = len(self.previous_data[period_key].get("dates", []))
+        graph_data_common = {
+            "months_prev": prev_num_months,
+            "months": self.num_months,
         }
-        if prev_zev_cost or zev_cost:
-            graph_data["Strom"] = {
-                "prev": self._get_prev_zev_assigned(
-                    prev_zev_cost, prev_data, ru.id, contract.id, "kwh_total"
-                )
-                if prev_zev_cost
-                else None,
-                "curr": self._get_curr_zev_assigned(zev_cost, contract, ru, "kwh_total")
-                if zev_cost
-                else None,
-            }
-        if prev_ww_cost or ww_cost:
-            graph_data["Warmwasser"] = {
-                "prev": self._get_prev_vewa_assigned(
-                    prev_ww_cost, prev_data, ru.id, contract.id, "USAGE_WEIGHT"
-                )
-                if prev_ww_cost
-                else None,
-                "curr": self._get_curr_vewa_assigned(ww_cost, contract, ru, "USAGE_WEIGHT")
-                if ww_cost
-                else None,
-            }
-        if ru.section and ru.section.id == "wohnen" and (prev_heating_cost or heating_cost):
-            graph_data["Heizung"] = {
-                "prev": self._get_prev_vewa_assigned(
-                    prev_heating_cost, prev_data, ru.id, contract.id, "USAGE_WEIGHT"
-                )
-                if prev_heating_cost
-                else None,
-                "curr": self._get_curr_vewa_assigned(heating_cost, contract, ru, "USAGE_WEIGHT")
-                if heating_cost
-                else None,
-            }
 
-        context["graph_label_str"] = context.get("Euer", "Ihr")
-        context["graph_title"] = "Entwicklung Energieverbrauch Mieteinheit"
-        if self._has_any_timeseries_data(graph_data):
+        graph_data = {}
+        curr_consumption = self.rental_units_data[ru.id].get("energy_consumption_data", {})
+        prev_consumption = prev_rental_units_data[ru.id].get("energy_consumption_data", {})
+        for energy_type in ("Heizung", "Warmwasser", "Strom"):
+            if energy_type in curr_consumption and energy_type in prev_consumption:
+                graph_data[energy_type] = {
+                    "curr": curr_consumption[energy_type],
+                    "prev": prev_consumption[energy_type],
+                }
+
+        if graph_data:
+            graph_data.update(graph_data_common)
+
+            # Unit timeseries
+            context["graph_label_str"] = context.get("Euer", "Ihr")
+            context["graph_title"] = "Entwicklung Energieverbrauch Mieteinheit"
             graph.create_energy_timeseries_graph(
-                graph_data, f"{file_prefix}_energy_timeseries.pdf", context
+                graph_data, f"{file_prefix}_energy_timeseries.pdf", context, selector="unit"
             )
             graph_files["energy_timeseries"] = f"{file_prefix}_energy_timeseries.pdf"
 
-        # Building timeseries
-        graph_data_building = {
-            "months_prev": prev_months,
-            "months": curr_months,
-        }
-        if prev_zev_cost or zev_cost:
-            graph_data_building["Strom"] = {
-                "prev": self._get_prev_zev_building_total(prev_zev_cost)
-                if prev_zev_cost
-                else None,
-                "curr": self._get_curr_zev_building_total(zev_cost) if zev_cost else None,
-            }
-        if prev_ww_cost or ww_cost:
-            graph_data_building["Warmwasser"] = {
-                "prev": self._get_prev_vewa_building_total(prev_ww_cost, "USAGE_WEIGHT")
-                if prev_ww_cost
-                else None,
-                "curr": self._get_curr_vewa_building_total(ww_cost, "USAGE_WEIGHT")
-                if ww_cost
-                else None,
-            }
-        if ru.section and ru.section.id == "wohnen" and (prev_heating_cost or heating_cost):
-            graph_data_building["Heizung"] = {
-                "prev": self._get_prev_vewa_building_total(prev_heating_cost, "USAGE_WEIGHT")
-                if prev_heating_cost
-                else None,
-                "curr": self._get_curr_vewa_building_total(heating_cost, "USAGE_WEIGHT")
-                if heating_cost
-                else None,
-            }
-
-        context["graph_label_str"] = "Ganzes Haus"
-        context["graph_title"] = "Entwicklung Energieverbrauch ganzes Haus"
-        extra_text = "* Nur Fussbodenheizung (Wohnungen)"
-        if self._has_any_timeseries_data(graph_data_building):
+            # Building timeseries
+            context["graph_label_str"] = "Ganzes Haus"
+            context["graph_title"] = "Entwicklung Energieverbrauch ganzes Haus"
+            extra_text = "* Nur Fussbodenheizung (Wohnungen)"
             graph.create_energy_timeseries_graph(
-                graph_data_building,
+                graph_data,
                 f"{file_prefix}_energy_timeseries_building.pdf",
                 context,
                 extra_text=extra_text,
+                selector="building",
             )
             graph_files["energy_timeseries_building"] = (
                 f"{file_prefix}_energy_timeseries_building.pdf"
             )
 
         return graph_files
-
-    @staticmethod
-    def _has_any_timeseries_data(graph_data):
-        """Check if any category in the graph data has either previous or current period data."""
-        for category in ("Heizung", "Warmwasser", "Strom"):
-            if category in graph_data:
-                if graph_data[category].get("prev") or graph_data[category].get("curr"):
-                    return True
-        return False
-
-    @staticmethod
-    def _find_prev_cost(prev_data, cost_type_id, vewa_category=None):
-        for cost in prev_data.get("costs", []):
-            if cost.get("cost_type_id") == cost_type_id:
-                if vewa_category is not None:
-                    if cost.get("vewa_category") == vewa_category:
-                        return cost
-                else:
-                    return cost
-        return None
-
-    @staticmethod
-    def _get_prev_vewa_assigned(
-        prev_cost, prev_data, ru_id, contract_id, value_type="USAGE_WEIGHT"
-    ):
-        if not prev_cost:
-            return 0
-        ru_values = prev_cost.get("rental_unit_values", {}).get(str(ru_id), {})
-        value_data = ru_values.get(value_type, {})
-        monthly_amounts = value_data.get("monthly_amounts", [])
-        if not monthly_amounts:
-            return value_data.get("amount", 0)
-        # Find rental unit to get month assignments
-        prev_ru = None
-        for ru in prev_data.get("rental_units", []):
-            if ru["id"] == ru_id:
-                prev_ru = ru
-                break
-        if not prev_ru:
-            return sum(monthly_amounts)
-        assigned_contracts = prev_ru.get("assigned_contract_per_month", {})
-        total = 0
-        for idx, amount in enumerate(monthly_amounts):
-            if str(idx) in assigned_contracts and assigned_contracts[str(idx)] == contract_id:
-                total += amount
-        return total
-
-    @staticmethod
-    def _get_prev_zev_assigned(prev_cost, prev_data, ru_id, contract_id, key="kwh_total"):
-        if not prev_cost:
-            return 0
-        strom_data = prev_cost.get("strom_data", {}).get(str(ru_id), {})
-        monthly_values = strom_data.get(key, [])
-        if not monthly_values:
-            return 0
-        prev_ru = None
-        for ru in prev_data.get("rental_units", []):
-            if ru["id"] == ru_id:
-                prev_ru = ru
-                break
-        if not prev_ru:
-            return sum(monthly_values)
-        assigned_contracts = prev_ru.get("assigned_contract_per_month", {})
-        total = 0
-        for idx, amount in enumerate(monthly_values):
-            if str(idx) in assigned_contracts and assigned_contracts[str(idx)] == contract_id:
-                total += amount
-        return total
-
-    @staticmethod
-    def _get_prev_vewa_building_total(prev_cost, value_type="USAGE_WEIGHT"):
-        if not prev_cost:
-            return 0
-        total_values = prev_cost.get("total_values", {})
-        value_data = total_values.get(value_type, {})
-        return value_data.get("amount", 0)
-
-    @staticmethod
-    def _get_prev_zev_building_total(prev_cost, key="total"):
-        if not prev_cost:
-            return 0
-        building_totals = prev_cost.get("building_totals", {})
-        total_data = building_totals.get(key, {})
-        return total_data.get("kwh", 0)
-
-    @staticmethod
-    def _get_curr_vewa_assigned(cost, contract, ru, value_type="USAGE_WEIGHT"):
-        if not cost:
-            return 0
-        return cost._get_assigned_amount(getattr(NkCostValueType, value_type), contract, ru)
-
-    @staticmethod
-    def _get_curr_zev_assigned(cost, contract, ru, key="kwh_total"):
-        if not cost:
-            return 0
-        ru_data = cost._strom_data.get(ru.id, {})
-        assigned = cost.get_assigned_amounts(ru_data, contract, ru)
-        return assigned.get(key, 0)
-
-    @staticmethod
-    def _get_curr_vewa_building_total(cost, value_type="USAGE_WEIGHT"):
-        if not cost:
-            return 0
-        return cost.total_values.get(getattr(NkCostValueType, value_type), {}).amount or 0
-
-    @staticmethod
-    def _get_curr_zev_building_total(cost, key="total"):
-        if not cost:
-            return 0
-        return cost._building_totals.get(key, {}).get("kwh", 0)
 
     @staticmethod
     def _get_billing_groups(costs: list[NkCost]):

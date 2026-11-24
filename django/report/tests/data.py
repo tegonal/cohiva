@@ -11,6 +11,7 @@ def create_nk_data(cls, legacy=False):
     create_contracts(cls)
     create_measurement_data(cls, legacy)
     create_templates(cls)
+    create_previous_data(cls)
 
 
 def create_contracts(cls):
@@ -47,6 +48,10 @@ def create_contracts(cls):
 def create_templates(cls):
     cls.filer_template_qrbill = cls.addFilerFile("report/tests/test_data/nk_template_qrbill.odt")
     cls.filer_template_akonto = cls.addFilerFile("report/tests/test_data/nk_template_akonto.odt")
+
+
+def create_previous_data(cls):
+    cls.filer_previous_data = cls.addFilerFile("report/tests/test_data/reference_data_v0.json")
 
 
 def create_measurement_data(cls, legacy=False):

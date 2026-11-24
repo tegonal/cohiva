@@ -272,7 +272,9 @@ class NkReportGenerator(ReportGenerator):
             if not contract.rental_units:
                 self.log.append(f"Überspringe Vertrag ohne Mietobjekte mit ID {contract.id}.")
                 continue
-            bill = NkBill(contract, self.period_end, self.output_dir, self.dry_run)
+            bill = NkBill(
+                contract, self.period_end, self.num_months, self.output_dir, self.dry_run
+            )
             bill.set_templates(
                 self.settings["Vorlage:Abrechnung"],
                 self.settings["Vorlage:EmpfehlungAkonto"],
@@ -290,6 +292,7 @@ class NkReportGenerator(ReportGenerator):
                 bill.create(
                     self.costs,
                     total_building_costs,
+                    self.num_months,
                     self.get_context(),
                     previous_data=self.previous_data,
                     period_name=self.period_name,
@@ -633,7 +636,6 @@ class NkReportGenerator(ReportGenerator):
             ext = path.suffix[1:]  # Remove the period, e.g. ".csv" -> "csv"
             if outfile["temp_file"].startswith(self.output_dir):
                 ## Move temporary file
-                print(f"Move: {outfile['temp_file']} => {self.root}/{filename}")
                 shutil.move(outfile["temp_file"], f"{self.root}/{filename}")
             else:
                 raise ValueError(f"Output file with invalid path: {outfile['temp_file']}")
@@ -840,6 +842,7 @@ class NkReportGenerator(ReportGenerator):
 
         version = data.get("version", 0)
         data = self._transform_previous_data(data, version)
+        self._normalize_previous_data(data)
 
         if period_key is None:
             if "dates" in data and data["dates"]:
@@ -851,6 +854,23 @@ class NkReportGenerator(ReportGenerator):
 
         self.previous_data[period_key] = data
         return period_key
+
+    def _normalize_previous_data(self, data):
+        for contract in data.get("contracts", []):
+            if contract.get("bill") and contract["bill"].get("rental_units_data"):
+                contract["bill"]["rental_units_data"] = self._dict_key_to_int(
+                    contract["bill"]["rental_units_data"]
+                )
+
+    @staticmethod
+    def _dict_key_to_int(old: dict):
+        new = {}
+        for key, value in old.items():
+            try:
+                new[int(key)] = value
+            except ValueError:
+                new[key] = value
+        return new
 
     def _transform_previous_data(self, data, version):
         """Transform previous period data from older export versions.
@@ -1100,8 +1120,7 @@ class NkReportGenerator(ReportGenerator):
 
         return result
 
-    @staticmethod
-    def _transform_v0_contract_to_new(contract):
+    def _transform_v0_contract_to_new(self, contract):
         """Map old contract dict to new contract dict."""
         date_start = contract.get("date")
         date_end = contract.get("date_end")
@@ -1141,7 +1160,41 @@ class NkReportGenerator(ReportGenerator):
             "rental_unit_ids": list(contract.get("objects", {}).keys()),
             "geno_contract_id": None,
             "address": None,
+            "bill": self._reconstruct_v0_bill_data(contract),
         }
+
+    def _reconstruct_v0_bill_data(self, contract: dict):
+        """Reconstruct required bill data that is missing in the v0 JSON export"""
+        rental_units_data = {}
+        for obj in contract.get("objects", {}).values():
+            ru_id = obj.get("unit", {}).get("id")
+            if not ru_id:
+                self.add_warning("Cannot reconstruct bill data for contract", contract)
+                continue
+            energy_data = {
+                "Strom": {
+                    "unit": obj.get("strom", {}).get("total", {}).get("kwh"),
+                    "building": obj.get("strom_building", {}).get("total", {}).get("kwh"),
+                },
+                "Warmwasser": {
+                    "unit": obj.get("costs", {})
+                    .get("Fernwaerme_Warmwasser_Verbrauch", {})
+                    .get("weight"),
+                    "building": obj.get("costs", {})
+                    .get("Fernwaerme_Warmwasser_Verbrauch", {})
+                    .get("total_weight"),
+                },
+                "Heizung": {
+                    "unit": obj.get("costs", {})
+                    .get("Fernwaerme_Fussboden_Verbrauch", {})
+                    .get("weight"),
+                    "building": obj.get("costs", {})
+                    .get("Fernwaerme_Fussboden_Verbrauch", {})
+                    .get("total_weight"),
+                },
+            }
+            rental_units_data[ru_id] = {"energy_consumption_data": energy_data}
+        return {"rental_units_data": rental_units_data}
 
     def get_log_tail(self, lines=5):
         log = f"== Letzte {lines} Zeilen des Logs: ==\n"

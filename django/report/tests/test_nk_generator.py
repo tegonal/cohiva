@@ -468,10 +468,6 @@ class NKReportGeneratorTest(NkReportTestCase):
         self.assertEqual(data["start_year"], 2021)
         self.assertEqual(data["num_months"], 1)
 
-    def test_transform_v0_wb(self):
-        raise NotImplementedError
-        ## DO TEST
-
     def test_load_previous_data_skipped_when_not_configured(self):
         """Test that load_previous_data() does nothing when no previous period is configured."""
         self.configure_test_report_empty()
