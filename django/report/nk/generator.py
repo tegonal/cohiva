@@ -276,8 +276,8 @@ class NkReportGenerator(ReportGenerator):
                 contract, self.period_end, self.num_months, self.output_dir, self.dry_run
             )
             bill.set_templates(
-                self.settings["Vorlage:Abrechnung"],
-                self.settings["Vorlage:EmpfehlungAkonto"],
+                self.settings.get("Vorlage:Abrechnung"),
+                self.settings.get("Vorlage:EmpfehlungAkonto"),
             )
             filename = f"Nebenkosten-{contract.get_ru_list_string()}-{contract}.pdf"
             bill.set_output_filename(

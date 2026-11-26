@@ -15,7 +15,6 @@ from geno.models import InvoiceCategory
 from geno.utils import fill_template_pod, nformat, odt2pdf
 from report.nk.contract import NkContract
 from report.nk.cost import NkCost
-from report.nk.cost.base import NkCostValueType
 from report.nk.cost.vewa import NkCostVEWACategories
 from report.nk.graph import NkGraph
 from report.nk.rental_unit import NkRentalUnit
@@ -101,7 +100,8 @@ class NkBill:
                     "total": nformat(context["total_akonto"] * -1),
                 }
             )
-        self._create_akonto_recommendation(contract_context)
+        if self._needs_akonto_recommendation(contract_context):
+            self._create_akonto_recommendation(contract_context)
         with AccountingManager() as book:
             self._do_accounting(contract_context, book)
         self._create_final_pdf(self._get_qrbill(contract_context))
@@ -376,8 +376,7 @@ class NkBill:
             "total": context["s_chf"],
         }
 
-    def _create_akonto_recommendation(self, input_context):
-        context = input_context.copy()
+    def _needs_akonto_recommendation(self, context: dict) -> bool:
         if (
             not context["total_amount"]
             or not context["total_akonto"]
@@ -387,12 +386,11 @@ class NkBill:
             <= context["akonto_threshold"] / 100
         ):
             # No recommendation needed.
-            return
+            return False
+        return bool(self.odt_akonto_recommendation_template)
 
-        if not self.odt_akonto_recommendation_template:
-            # No recommendation template configured
-            return
-
+    def _create_akonto_recommendation(self, input_context):
+        context = input_context.copy()
         tmp_filename = fill_template_pod(
             self.odt_akonto_recommendation_template, context, output_format="odt"
         )

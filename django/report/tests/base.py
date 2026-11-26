@@ -39,7 +39,9 @@ class NkReportTestCase(ReportTestCase):
     filer_template_qrbill = None
     filer_template_akonto = None
 
-    def configure_test_report_empty(self, with_previous_data: bool = False):
+    def configure_test_report_empty(
+        self, with_previous_data: bool = False, with_akonto_recommendation: bool = True
+    ):
         self.report_config = ReportConfiguration.objects.create(
             name="Test Report Config",
             report_type="NK",
@@ -62,7 +64,10 @@ class NkReportTestCase(ReportTestCase):
         self._add_input(item, "Ausgabe:QR-Rechnungen", False)
         self._add_input(item, "Ausgabe:Plots", False)
         self._add_input(item, "Vorlage:Abrechnung", f"filer:{self.filer_template_qrbill.id}")
-        self._add_input(item, "Vorlage:EmpfehlungAkonto", f"filer:{self.filer_template_akonto.id}")
+        if with_akonto_recommendation:
+            self._add_input(
+                item, "Vorlage:EmpfehlungAkonto", f"filer:{self.filer_template_akonto.id}"
+            )
 
     def configure_virtual_contracts(self):
         VirtualContract.objects.get_or_create(name="Leerstand", nk_account=4582)
@@ -169,8 +174,10 @@ class NkReportTestCase(ReportTestCase):
                 weight_12=weights[12],
             )
 
-    def configure_test_report_wb_reference(self, with_previous_data: bool = False):
-        self.configure_test_report_empty(with_previous_data)
+    def configure_test_report_wb_reference(
+        self, with_previous_data: bool = False, with_akonto_recommendation: bool = True
+    ):
+        self.configure_test_report_empty(with_previous_data, with_akonto_recommendation)
 
         item = self._add_report_item(
             "Hauswartung_ServiceHeizungLüftung",
@@ -533,9 +540,11 @@ class NkReportTestCase(ReportTestCase):
     )
     @patch("report.nk.bill.NkBill._create_final_pdf")
     @patch("report.nk.generator.NkReportGenerator.add_output_to_report")
+    @patch("report.nk.bill.NkBill._create_akonto_recommendation")
     def generate_with_mock_output(
         self,
         report,
+        mock_create_akonto_recommendation,
         mock_add_output_to_report,
         mock_create_final_pdf,
         mock_create_rental_unit_files,
@@ -564,4 +573,5 @@ class NkReportTestCase(ReportTestCase):
             "create_rental_unit_files": mock_create_rental_unit_files,
             "create_final_pdf": mock_create_final_pdf,
             "add_output_to_report": mock_add_output_to_report,
+            "create_akonto_recommendation": mock_create_akonto_recommendation,
         }

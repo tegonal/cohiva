@@ -194,7 +194,7 @@ class NKBillTest(NkReportTestCase):
         testdata.create_nk_data(cls)
 
     @staticmethod
-    def create_akonto_invoices(contract, dates):
+    def _create_akonto_invoices(contract, dates):
         invoice_category = InvoiceCategory.objects.get(name="Mietzins wiederkehrend")
         akonto = 0
         for ru in contract.rental_units.all():
@@ -211,7 +211,9 @@ class NKBillTest(NkReportTestCase):
             )
 
     @staticmethod
-    def create_special_akonto_invoice(contract, date, amount):
+    def _create_special_akonto_invoice(contract, date, amount):
+        if not amount:
+            return
         invoice_category = InvoiceCategory.objects.get(name="Nebenkosten Akonto ausserordentlich")
         Invoice.objects.create(
             invoice_type="Invoice",
@@ -220,6 +222,25 @@ class NKBillTest(NkReportTestCase):
             amount=amount,
             date=date,
         )
+
+    def _create_akonto_payments(
+        self, rg: NkReportGenerator, extra_amounts: list[float] | None = None
+    ):
+        if extra_amounts is None:
+            extra_amounts = [0, 0, 0]
+        # Create akonto payments for the first two contracts, and an (optional) extra
+        # payment for the second contract.
+        for contract in self.contracts[0:2]:
+            self._create_akonto_invoices(contract, rg.dates)
+        for ci in range(3):
+            self._create_special_akonto_invoice(
+                self.contracts[ci], rg.dates[2]["end"], extra_amounts[ci]
+            )
+
+        ## Make the third contract end inside the billing period
+        self.contracts[2].billing_date_end = datetime.date(2023, 11, 30)
+        self.contracts[2].bankaccount = BankAccount.objects.create(iban="CH1234567890123456789")
+        self.contracts[2].save()
 
     def test_totals_match_reference_values(self):
         """Transitional test to make sure the new implementation reproduces the results from
@@ -237,17 +258,7 @@ class NKBillTest(NkReportTestCase):
         """Test context variables used for the QR-Bill invoice (1st page of the billing document)"""
         self.configure_test_report_wb_reference()
         rg = NkReportGenerator(self.report, True, output_root="/tmp/")
-
-        ## Create akonto payments for the first two contracts, with an extra payment for the second contract
-        for contract in self.contracts[0:2]:
-            self.create_akonto_invoices(contract, rg.dates)
-        self.create_special_akonto_invoice(self.contracts[1], rg.dates[2]["end"], 50000)
-
-        ## Make the third contract end inside the billing period
-        self.contracts[2].billing_date_end = datetime.date(2023, 11, 30)
-        self.contracts[2].bankaccount = BankAccount.objects.create(iban="CH1234567890123456789")
-        self.contracts[2].save()
-        self.create_special_akonto_invoice(self.contracts[2], rg.dates[2]["end"], 50000)
+        self._create_akonto_payments(rg, extra_amounts=[0, 50000, 50000])
 
         rg.create_bill_documents = True
         mocks = self.generate_with_mock_output(rg)
@@ -325,15 +336,7 @@ class NKBillTest(NkReportTestCase):
         """Test context variables used in nk_template_qrbill.odt (2nd and following pages of the billing document)"""
         self.configure_test_report_wb_reference()
         rg = NkReportGenerator(self.report, True, output_root="/tmp/")
-
-        ## Create akonto payments for the first two contracts, with an extra payment for the second contract
-        for contract in self.contracts[0:2]:
-            self.create_akonto_invoices(contract, rg.dates)
-        self.create_special_akonto_invoice(self.contracts[1], rg.dates[2]["end"], 1000)
-
-        ## Make the third contract end inside the billing period
-        self.contracts[2].billing_date_end = datetime.date(2023, 11, 30)
-        self.contracts[2].save()
+        self._create_akonto_payments(rg, extra_amounts=[0, 1000, 0])
 
         rg.create_bill_documents = True
         mocks = self.generate_with_mock_output(rg)
@@ -405,15 +408,12 @@ class NKBillTest(NkReportTestCase):
         """Test context variables used in nk_template_qrbill.odt with partial billing period"""
         self.configure_test_report_wb_reference()
         rg = NkReportGenerator(self.report, True, output_root="/tmp/")
+        self._create_akonto_payments(rg)
 
         ## Make the first contract end inside the billing period
         self.contracts[0].billing_date_end = datetime.date(2023, 11, 30)
         self.contracts[0].save()
         partial_period_factor = 5 / 12
-
-        ## Create akonto payments for the first two contracts
-        for contract in self.contracts[0:2]:
-            self.create_akonto_invoices(contract, rg.dates)
 
         rg.create_bill_documents = True
         mocks = self.generate_with_mock_output(rg)
@@ -1017,5 +1017,70 @@ class NKBillTest(NkReportTestCase):
         self.assertAlmostEqual(prev_consumption["Strom"]["unit"], 1200)  # kWh
         self.assertAlmostEqual(prev_consumption["Strom"]["building"], 16428)  # kWh
 
-    def test_nk_recommendation_context(self):
-        print("TODO: Implement test_nk_recommendation_context")
+    def test_akonto_recommendation_context(self):
+        """Test context variables used in nk_template_akonto.odt (last, optional page of the billing document)"""
+        self.configure_test_report_wb_reference()
+        rg = NkReportGenerator(self.report, True, output_root="/tmp/")
+        self._create_akonto_payments(rg, extra_amounts=[55500, 0, 0])
+
+        recommend = []
+
+        ## Contract 1: with extra payment of 55'500 should be just below 10%
+        num_months = 12
+        akonto = num_months * self.rentalunits[0].nk + 55500
+        bill_total = self.unit1_total - akonto
+        akonto_change = round(bill_total / num_months)
+        self.assertLess(bill_total / akonto, 0.1)
+        if bill_total / akonto > 0.1:
+            recommend.append(
+                {
+                    "contract_index": 0,
+                    "num_months": num_months,
+                    "akonto_change": akonto_change,
+                }
+            )
+            print(f"{bill_total=} {akonto=}")
+
+        ## Contract 2
+        akonto = num_months * self.rentalunits[1].nk
+        bill_total = self.unit2_total - akonto
+        akonto_change = round(bill_total / num_months)
+        if bill_total / akonto > 0.1:
+            recommend.append(
+                {
+                    "contract_index": 1,
+                    "num_months": num_months,
+                    "akonto_change": akonto_change,
+                }
+            )
+
+        ## Contract 3: Akonto is zero => don't create a recommendation
+
+        rg.create_bill_documents = True
+        mocks = self.generate_with_mock_output(rg)
+        self.assertEqual(mocks["create_akonto_recommendation"].call_count, len(recommend))
+
+        for i, rec in enumerate(recommend):
+            (context,) = mocks["create_akonto_recommendation"].call_args_list[i].args
+            self.assertEqual(
+                context["contract_info"],
+                self.contracts[rec["contract_index"]].get_contract_label(),
+            )
+            self.assertEqual(context["billing_period"], "01.07.2023 – 30.06.2024")
+            self.assertEqual(context["akonto_threshold"], 10)
+            self.assertAlmostEqual(unformat(context["akonto_change"]), rec["akonto_change"])
+            self.assertAlmostEqual(
+                unformat(context["akonto_change_sum"]),
+                rec["num_months"] * rec["akonto_change"],
+            )
+            self.assertEqual(unformat(context["num_months_passed"]), 12)
+
+    def test_akonto_recommendation_is_not_created(self):
+        """Test that no akonto recommendation is created when no template is configured."""
+        self.configure_test_report_wb_reference(with_akonto_recommendation=False)
+        rg = NkReportGenerator(self.report, True, output_root="/tmp/")
+        self._create_akonto_payments(rg)
+
+        rg.create_bill_documents = True
+        mocks = self.generate_with_mock_output(rg)
+        self.assertEqual(mocks["create_akonto_recommendation"].call_count, 0)
