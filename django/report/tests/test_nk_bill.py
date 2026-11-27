@@ -1,4 +1,5 @@
 import datetime
+from unittest.mock import patch
 
 from dateutil.relativedelta import relativedelta
 
@@ -9,6 +10,7 @@ from geno.utils import nformat, unformat
 from report.nk.bill import NkBill
 from report.nk.cost.vewa import NkCostVEWACategories
 from report.nk.generator import NkReportGenerator
+from report.nk.rental_unit import NkRentalUnit
 
 from .base import NkReportTestCase
 
@@ -636,6 +638,35 @@ class NKBillTest(NkReportTestCase):
             except AssertionError as e:
                 raise AssertionError(f"Building context variable '{key}' is not '{value}'") from e
 
+    def test_has_graph_context(self):
+        self.configure_test_report_wb_reference()
+        rg = NkReportGenerator(self.report, True, output_root="/tmp/")
+        rg.load_rental_units()
+        rg.load_contracts()
+        bill = NkBill(rg.contracts[0], rg.period_end, rg.num_months, rg.output_dir, True)
+        bill.odt_bill_template = "TEST"
+        bill.period_name = "TEST"
+        context = {
+            "Euer": "Ihr",
+            "energy_consumption_data": {
+                "Heizung": {"section_normalized": 100, "unit_normalized": 10}
+            },
+        }
+        ru = NkRentalUnit.from_rental_unit(self.rentalunits[0], rg)
+        with patch("report.nk.bill.fill_template_pod") as mock_fill_template_pod:
+            with patch("report.nk.bill.shutil.move"):
+                bill._create_rental_unit_files(context, ru)
+                (_, ctx) = mock_fill_template_pod.call_args_list[0].args
+                self.assertIn("has_graph", ctx)
+                self.assertTrue(ctx["has_graph"])
+
+                # Disable graph creation
+                bill.create_energy_graphs = False
+                bill._create_rental_unit_files(context, ru)
+                (_, ctx) = mock_fill_template_pod.call_args_list[1].args
+                self.assertIn("has_graph", ctx)
+                self.assertFalse(ctx["has_graph"])
+
     def test_get_energy_costs_finds_correct_costs(self):
         """Test that _get_energy_costs correctly identifies heating, warm water, and electricity costs."""
         self.configure_test_report_wb_reference()
@@ -672,7 +703,7 @@ class NKBillTest(NkReportTestCase):
         rg.assign_rental_unit_months_to_contracts()
 
         contract = rg.contracts[0]
-        bill = NkBill(contract, rg.period_end, rg.output_dir, True)
+        bill = NkBill(contract, rg.period_end, rg.num_months, rg.output_dir, True)
 
         ru = rg.get_rental_unit_by_name("001a")
         data = bill._build_energy_consumption_data(rg.costs, ru)
@@ -796,9 +827,8 @@ class NKBillTest(NkReportTestCase):
         with patch("plotly.graph_objects.Figure.write_image") as mock_write:
             with patch.object(os.path, "isfile", return_value=True):
                 result = bill._create_rental_unit_graphs(context, wohnen_ru)
-
-        self.assertIn("energy_consumption_graph", result)
-        mock_write.assert_called_once()
+            self.assertIn("energy_consumption_graph", result)
+            mock_write.assert_called_once()
 
     def test_create_rental_unit_graphs_skips_for_non_wohnen(self):
         """Test that energy consumption graph is NOT created for Gewerbe/Lager."""

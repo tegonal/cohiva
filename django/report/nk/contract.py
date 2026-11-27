@@ -123,6 +123,8 @@ class NkContract:
 
     def __str__(self):
         if self.is_virtual:
+            if self.name:
+                return self.name
             return "virtual%s" % str(self.id)
         return str(self.id)
 

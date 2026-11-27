@@ -204,14 +204,16 @@ class NkBill:
     def _create_rental_unit_files(self, context, ru):
         if not self.odt_bill_template:
             raise ValueError(_("No bill template set."))
+
+        graph_files = self._create_rental_unit_graphs(context, ru)
+        context["has_graph"] = bool(graph_files)
+
         tmp_filename = fill_template_pod(self.odt_bill_template, context, output_format="odt")
         odt_file = "%s/bills/parts/%s_object_%s.odt" % (self.output_dir, self.contract, ru.id)
         ## Rename only works if on same device:
         # Either change fill_template_pod to use the final file, or use shutil.move (NOT os.rename)
         shutil.move(tmp_filename, odt_file)
         # nk.log.append("Created %s" % filename)
-
-        graph_files = self._create_rental_unit_graphs(context, ru)
 
         return {"odt_file": odt_file, "graph_files": graph_files}
 

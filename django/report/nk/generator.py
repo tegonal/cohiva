@@ -203,6 +203,7 @@ class NkReportGenerator(ReportGenerator):
         self.output_object_data = True  ## Save intermediate data and plots based on rental units?
         self.save_json_data = True  ## Save data to json file
         self.create_bill_documents = self.settings.get("Ausgabe:QR-Rechnungen", True)
+        self.create_overview_plots = self.settings.get("Ausgabe:Plots", False)
         self.limit_bills_to_contract_ids = list(
             map(int, self.settings.get("Ausgabe:LimitiereVertragsIDs", []))
         )
@@ -249,8 +250,8 @@ class NkReportGenerator(ReportGenerator):
         if self.output_object_data:
             self.export_object_output()
 
-        # if self.config["Ausgabe:Plots"]:
-        #    generate_plots()
+        if self.create_overview_plots:
+            self.generate_overview_plots()
 
         self.assign_rental_unit_months_to_contracts()
         self.export_contract_output()
@@ -310,6 +311,9 @@ class NkReportGenerator(ReportGenerator):
                 raise RuntimeError(
                     f"Konnte QR-Rechnung/Buchungen nicht erzeugen.\n\n{self.get_log_tail(5)}"
                 )
+
+    def generate_overview_plots(self):
+        print("TODO: Call NkOverviewGraph.create_plots(self)")
 
     def get_context(self):
         billing_period = (

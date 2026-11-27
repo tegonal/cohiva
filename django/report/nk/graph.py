@@ -1,4 +1,5 @@
 import os
+from typing import TYPE_CHECKING
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -12,6 +13,9 @@ from geno.utils import nformat
 
 pio.kaleido.scope.mathjax = None
 
+if TYPE_CHECKING:
+    from report.nk.generator import NkReportGenerator
+
 
 class NkGraph:
     def __init__(self, file_prefix, period_name=None, previous_period_name=None):
@@ -21,7 +25,9 @@ class NkGraph:
 
     def create_energy_consumption_graph(self, context):
         output_filename = f"{self.file_prefix}_energy_graph.pdf"
-        data = context["energy_consumption_data"]
+        data = context.get("energy_consumption_data")
+        if not data:
+            return None
 
         # Only include categories that have data.
         # ``None`` means the cost category is missing from the report,
@@ -35,7 +41,7 @@ class NkGraph:
             ("Warmwasser", "m³"),
             ("Strom", "kWh"),
         ):
-            total_sect = data[cat]["section_normalized"]
+            total_sect = data.get(cat, {}).get("section_normalized")
             if total_sect is not None:
                 categories.append(cat)
                 total_sect_values.append(100)  # Reference is always 100%
@@ -236,21 +242,22 @@ class NkGraph:
 
 
 class NkOverviewGraph:
-    def __init__(self, categories, costs, rental_units, log, register_output_filename_function):
-        self.categories = categories
-        self.rental_units = rental_units
-        self.costs = costs
-        self.log = log
+    # def __init__(self, categories, costs, rental_units, log, register_output_filename_function):
+    def __init__(self, rg: "NkReportGenerator", register_output_filename_function):
+        self.categories = rg.categories
+        self.rental_units = rg.rental_units
+        self.costs = rg.costs
+        self.log = rg.log
         self.register_output_filename = register_output_filename_function
 
     @classmethod
-    def create_plots(cls, nk):
+    def create_plots(cls, rg):
         # for o in nk.objects:
         #    ## Kosten in Prozent der Nettomiete, nach verbrauchsunabh, verbrauchsabh, Strom, Internet
         #    if o['name'] == '011':
         #        for key in o:
         #            nk.log.append(" - %s: %s" % (key, o[key]))
-        graph = NkOverviewGraph(nk)
+        graph = NkOverviewGraph(rg)
         graph.plot(
             {
                 "relative_key": "rent_net",
