@@ -18,6 +18,10 @@ class NkSection:
     def to_json(self):
         return {"id": self.id, "name": self.name, "area": self.area}
 
+    @classmethod
+    def from_json(cls, data):
+        return cls(id=data["id"], name=data["name"], area=data.get("area", 0))
+
     def assign_rental_unit(self, rental_unit: "NkRentalUnit"):
         if rental_unit not in self._rental_units:
             self._rental_units.append(rental_unit)

@@ -848,8 +848,97 @@ class NkReportGenerator(ReportGenerator):
         }
 
     def load_from_json(self, data):
-        # TODO: implement
-        pass
+        """Restore generator state from JSON data produced by to_json()."""
+
+        def _parse_date(value):
+            if value:
+                return datetime.date.fromisoformat(value)
+            return None
+
+        # Simple scalar fields
+        self.start_year = data.get("start_year", self.start_year)
+        self.start_month = data.get("start_month", self.start_month)
+        self.num_months = data.get("num_months", self.num_months)
+        self.monthly_weights = data.get("monthly_weights", self.monthly_weights)
+        self.section_weights = data.get("section_weights", self.section_weights)
+
+        # Dates
+        self.dates = []
+        for d in data.get("dates", []):
+            self.dates.append({"start": _parse_date(d.get("start")), "end": _parse_date(d.get("end"))})
+
+        # Update num_months_passed based on loaded dates
+        self.num_months_passed = 0
+        for d in self.dates:
+            if d["start"] < datetime.date.today():
+                self.num_months_passed += 1
+
+        # Sections
+        self.sections = []
+        for section_data in data.get("sections", []):
+            self.sections.append(NkSection.from_json(section_data))
+
+        # Rental units (Pass 1: create objects, resolve sections)
+        self.rental_units = []
+        for ru_data in data.get("rental_units", []):
+            self.rental_units.append(NkRentalUnit.from_json(ru_data, sections=self.sections))
+
+        # Costs
+        self.costs = []
+        for cost_data in data.get("costs", []):
+            self.costs.append(NkCost.from_json(self, cost_data))
+
+        # Contracts (Pass 1: create objects)
+        self.contracts = []
+        for contract_data in data.get("contracts", []):
+            self.contracts.append(NkContract.from_json(contract_data))
+
+        # Building
+        building_data = data.get("building")
+        if building_data and building_data.get("id"):
+            try:
+                self.building = Building.objects.get(id=building_data["id"])
+            except Building.DoesNotExist:
+                self.building = None
+        else:
+            self.building = None
+
+        # Pass 2: Resolve cross-references
+        # Create lookup maps
+        contract_by_id = {c.id: c for c in self.contracts}
+        rental_unit_by_id = {ru.id: ru for ru in self.rental_units}
+
+        # Resolve contract.rental_units from rental_unit_ids
+        for contract_data in data.get("contracts", []):
+            contract = contract_by_id.get(contract_data["id"])
+            if contract:
+                contract.rental_units = []
+                for ru_id in contract_data.get("rental_unit_ids", []):
+                    if ru_id in rental_unit_by_id:
+                        contract.rental_units.append(rental_unit_by_id[ru_id])
+
+        # Resolve rental_unit.assigned_contract_per_month from contract IDs
+        for ru in self.rental_units:
+            if ru.assigned_contract_per_month:
+                resolved = {}
+                for month_idx, contract_id in ru.assigned_contract_per_month.items():
+                    if contract_id in contract_by_id:
+                        resolved[month_idx] = contract_by_id[contract_id]
+                ru.assigned_contract_per_month = resolved
+
+        # Resolve contract.bill
+        for contract_data in data.get("contracts", []):
+            contract = contract_by_id.get(contract_data["id"])
+            if contract:
+                bill_data = contract_data.get("bill")
+                if bill_data:
+                    contract.bill = NkBill.from_json(contract, bill_data)
+
+        # Update strom_total from costs if available
+        for cost in self.costs:
+            if cost.cost_type_id == "zev_stromallmend":
+                self.strom_total = cost._building_totals
+                break
 
     def export_json_data(self):
         data = self.to_json()

@@ -661,3 +661,32 @@ class NkBill:
             "regenerate_invoice_id": self.regenerate_invoice_id,
             "rental_units_data": self.rental_units_data,
         }
+
+    @classmethod
+    def from_json(cls, contract, data):
+        def _parse_date(value):
+            if value:
+                return datetime.date.fromisoformat(value)
+            return None
+
+        obj = object.__new__(cls)
+        obj.contract = contract
+        obj.billing_date = _parse_date(data.get("billing_date"))
+        obj.invoice_date = _parse_date(data.get("invoice_date")) or datetime.date.today()
+        obj.invoice_id = data.get("invoice_id")
+        obj.dry_run = data.get("dry_run", True)
+        obj.output_dir = data.get("output_dir", "")
+        obj.rental_unit_files = data.get("rental_unit_files", [])
+        obj.has_previous_data = data.get("has_previous_data", False)
+        obj.create_energy_graphs = True
+        obj.odt_bill_template = data.get("odt_bill_template")
+        obj.odt_akonto_recommendation_template = data.get("odt_akonto_recommendation_template")
+        obj.output_pdf_filename = data.get("output_pdf_filename")
+        obj.akonto_recommendation_pdf_filename = data.get("akonto_recommendation_pdf_filename")
+        obj.akonto_recommendation_qr_filename = data.get("akonto_recommendation_qr_filename")
+        obj.regenerate_invoice_id = data.get("regenerate_invoice_id")
+        obj.virtual_contract_account = obj._get_virtual_contract_account()
+        obj.rental_units_data = {
+            int(k): v for k, v in data.get("rental_units_data", {}).items()
+        }
+        return obj

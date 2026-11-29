@@ -504,3 +504,98 @@ class NKReportGeneratorTest(NkReportTestCase):
         self.assertEqual(
             report2.previous_data["2022/2023"]["version"], NkReportGenerator.EXPORT_VERSION
         )
+
+    def test_load_from_json_roundtrip(self):
+        """Test that load_from_json restores state from to_json output."""
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        report.load_contracts()
+        report.load_costs()
+        report.split_costs_by_objects()
+        report.assign_rental_unit_months_to_contracts()
+        data = report.to_json()
+
+        # Create a fresh generator and load the data
+        report2 = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report2.load_from_json(data)
+
+        # Verify simple scalar fields
+        self.assertEqual(report2.start_year, report.start_year)
+        self.assertEqual(report2.start_month, report.start_month)
+        self.assertEqual(report2.num_months, report.num_months)
+
+        # Verify dates
+        self.assertEqual(len(report2.dates), len(report.dates))
+        self.assertEqual(report2.dates[0]["start"], report.dates[0]["start"])
+        self.assertEqual(report2.dates[0]["end"], report.dates[0]["end"])
+
+        # Verify sections
+        self.assertEqual(len(report2.sections), len(report.sections))
+        self.assertEqual(report2.sections[0].id, report.sections[0].id)
+        self.assertEqual(report2.sections[0].name, report.sections[0].name)
+
+        # Verify rental units
+        self.assertEqual(len(report2.rental_units), len(report.rental_units))
+        for ru1, ru2 in zip(report.rental_units, report2.rental_units):
+            self.assertEqual(ru2.id, ru1.id)
+            self.assertEqual(ru2.name, ru1.name)
+            self.assertEqual(ru2.area, ru1.area)
+            if ru1.section:
+                self.assertIsNotNone(ru2.section)
+                self.assertEqual(ru2.section.id, ru1.section.id)
+
+        # Verify costs
+        self.assertEqual(len(report2.costs), len(report.costs))
+        for c1, c2 in zip(report.costs, report2.costs):
+            self.assertEqual(c2.name, c1.name)
+            self.assertEqual(c2.cost_type_id, c1.cost_type_id)
+
+        # Verify contracts
+        self.assertEqual(len(report2.contracts), len(report.contracts))
+        for ct1, ct2 in zip(report.contracts, report2.contracts):
+            self.assertEqual(ct2.id, ct1.id)
+            self.assertEqual(ct2.date_start, ct1.date_start)
+            self.assertEqual(ct2.date_end, ct1.date_end)
+            self.assertEqual(ct2.is_virtual, ct1.is_virtual)
+
+    def test_load_from_json_resolves_contract_rental_units(self):
+        """Test that load_from_json resolves contract.rental_units references."""
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        report.load_contracts()
+        report.assign_rental_unit_months_to_contracts()
+        data = report.to_json()
+
+        report2 = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report2.load_from_json(data)
+
+        # Find a non-virtual contract with rental units
+        for contract in report2.contracts:
+            if not contract.is_virtual and contract.rental_units:
+                self.assertIsInstance(contract.rental_units[0], type(report.rental_units[0]))
+                break
+        else:
+            self.fail("No non-virtual contract with rental units found")
+
+    def test_load_from_json_resolves_assigned_contracts(self):
+        """Test that load_from_json resolves rental_unit.assigned_contract_per_month."""
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        report.load_contracts()
+        report.assign_rental_unit_months_to_contracts()
+        data = report.to_json()
+
+        report2 = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report2.load_from_json(data)
+
+        # Find a non-virtual rental unit with assigned contracts
+        for ru in report2.rental_units:
+            if not ru.is_virtual and ru.assigned_contract_per_month:
+                for contract in ru.assigned_contract_per_month.values():
+                    self.assertIsInstance(contract, type(report.contracts[0]))
+                break
+        else:
+            self.fail("No non-virtual rental unit with assigned contracts found")

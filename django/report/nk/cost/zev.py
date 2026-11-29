@@ -404,3 +404,12 @@ class NkCostZEVStromallmend(NkCommonCostMixin, NkMeasurementDataMixin, NkCost):
         data["tarif_korrektur"] = self.tarif_korrektur
         data["korrekturen"] = self.korrekturen
         return data
+
+    def _from_json(self, data):
+        self._strom_data = data.get("strom_data", {})
+        self._building_totals = data.get("building_totals", {})
+        self.tarif_eigenstrom = data.get("tarif_eigenstrom", 0)
+        self.tarif_einspeiseverguetung = data.get("tarif_einspeiseverguetung", 12 * [0])
+        self.tarif_hkn = data.get("tarif_hkn", 0)
+        self.tarif_korrektur = data.get("tarif_korrektur", {"mittel": 0, "nacht": 0})
+        self.korrekturen = data.get("korrekturen", {})

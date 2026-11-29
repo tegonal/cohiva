@@ -50,3 +50,6 @@ class NkAdminFeeCost(NkCost):
         data = super().to_json()
         data["fee_percentage"] = self.fee_percentage
         return data
+
+    def _from_json(self, data):
+        self.fee_percentage = data.get("fee_percentage", 0.0)

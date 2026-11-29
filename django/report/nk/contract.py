@@ -34,7 +34,10 @@ class NkContract:
         self.account: Account | None = kwargs.get("account")
         self.bill: "NkBill | None" = None
 
-        if self.is_virtual:
+        address = kwargs.get("address")
+        if address is not None:
+            self.address = address
+        elif self.is_virtual:
             self.address = Address.objects.filter(organization=settings.GENO_NAME).first()
             if not self.address and hasattr(settings, "GENO_QRBILL_CREDITOR"):
                 self.address = Address.objects.create(
@@ -267,3 +270,52 @@ class NkContract:
             ),
             "bill": self.bill.to_json() if self.bill else None,
         }
+
+    @classmethod
+    def from_json(cls, data):
+        def _parse_date(value):
+            if value:
+                return datetime.date.fromisoformat(value)
+            return None
+
+        obj = object.__new__(cls)
+        obj.id = data.get("id")
+        obj.date_start = _parse_date(data.get("date_start"))
+        obj.date_end = _parse_date(data.get("date_end"))
+        obj.billing_period_start = _parse_date(data.get("billing_period_start"))
+        obj.billing_period_end = _parse_date(data.get("billing_period_end"))
+        obj.name = data.get("name")
+        obj.is_virtual = data.get("is_virtual", False)
+        obj.is_formal = data.get("is_formal", True)
+        obj.akonto_paid = data.get("akonto_paid")
+        obj.akonto_nominal_per_rental_unit = {
+            int(k): v for k, v in data.get("akonto_nominal_per_rental_unit", {}).items()
+        }
+        obj.rental_units = []
+        obj.geno_contract = None
+        obj.account = None
+        obj.bill = None
+        obj.address = None
+
+        # Try to load address from DB by ID
+        address_data = data.get("address")
+        if address_data and address_data.get("id"):
+            try:
+                obj.address = Address.objects.get(id=address_data["id"])
+            except Address.DoesNotExist:
+                pass
+
+        # Try to load account from DB by name/prefix
+        account_data = data.get("account")
+        if account_data:
+            try:
+                obj.account = Account(
+                    name=account_data.get("name"),
+                    prefix=account_data.get("prefix"),
+                    building_based_cost_center=account_data.get("building_based_cost_center"),
+                    building_based=account_data.get("buiding_based"),
+                )
+            except Exception:
+                pass
+
+        return obj

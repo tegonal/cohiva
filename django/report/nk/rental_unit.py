@@ -171,3 +171,38 @@ class NkRentalUnit:
             },
             "virtual_contract_id": self.virtual_contract_id,
         }
+
+    @classmethod
+    def from_json(cls, data, sections=None):
+        sections = sections or []
+        section = None
+        if data.get("section"):
+            section_id = data["section"].get("id")
+            for s in sections:
+                if s.id == section_id:
+                    section = s
+                    break
+
+        obj = cls(
+            id=data["id"],
+            name=data["name"],
+            label=data.get("label"),
+            section=section,
+            area=data.get("area", 0.0),
+            volume=data.get("volume", 0.0),
+            min_occupancy=data.get("min_occupancy", 0),
+            rooms=data.get("rooms", 0),
+            custom_weights=data.get("custom_weights", {}),
+            akonto=data.get("akonto", 0.0),
+            nk_pauschal=data.get("nk_pauschal", 0.0),
+            strom_pauschal=data.get("strom_pauschal", 0.0),
+            rent_net=data.get("rent_net", 0.0),
+            is_allgemein=data.get("is_allgemein", False),
+            is_virtual=data.get("is_virtual", False),
+            virtual_contract_id=data.get("virtual_contract_id"),
+        )
+        obj.contract_ids = data.get("contract_ids")
+        obj.assigned_contract_per_month = {
+            int(k): v for k, v in data.get("assigned_contract_per_month", {}).items()
+        }
+        return obj

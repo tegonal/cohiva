@@ -47,6 +47,17 @@ class NkCostValue:
             "monthly_percent": self.monthly_percent,
         }
 
+    @classmethod
+    def from_json(cls, data):
+        return cls(
+            name=data["name"],
+            unit=data["unit"],
+            amount=data.get("amount"),
+            monthly_amounts=data.get("monthly_amounts"),
+            percent=data.get("percent"),
+            monthly_percent=data.get("monthly_percent"),
+        )
+
 
 class NkCost:
     """Base class for all costs."""
@@ -55,6 +66,12 @@ class NkCost:
     cost_type_id = None
     is_meta = False
     is_special = False
+    _cost_type_registry: dict[str, type["NkCost"]] = {}
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if cls.cost_type_id is not None:
+            NkCost._cost_type_registry[cls.cost_type_id] = cls
 
     def __init__(self, report_generator: "NkReportGenerator", cost_config: dict):
         self.generator = report_generator
@@ -474,6 +491,50 @@ class NkCost:
             "warnings": self.warnings,
         }
 
+    @classmethod
+    def from_json(cls, report_generator: "NkReportGenerator", data: dict):
+        """Restore an NkCost (or subclass) from JSON data.
+
+        Uses the cost_type_id registry to instantiate the correct subclass.
+        """
+        cost_type_id = data.get("cost_type_id")
+        if cost_type_id and cost_type_id in cls._cost_type_registry:
+            subclass = cls._cost_type_registry[cost_type_id]
+        else:
+            subclass = cls
+
+        obj = object.__new__(subclass)
+        obj.generator = report_generator
+        obj.name = data.get("name")
+        obj.billing_group = data.get("billing_group", obj.name)
+        obj.monthly_weights_key = data.get("monthly_weights_key")
+        obj.section_weights_key = data.get("section_weights_key")
+        obj.warnings = data.get("warnings", [])
+        obj.total_values = obj._values_dict_from_json(data.get("total_values", {}))
+        obj.section_values = {
+            k: obj._values_dict_from_json(v) for k, v in data.get("section_values", {}).items()
+        }
+        obj.rental_unit_values = {
+            int(k): obj._values_dict_from_json(v)
+            for k, v in data.get("rental_unit_values", {}).items()
+        }
+
+        if hasattr(subclass, "_from_json"):
+            subclass._from_json(obj, data)
+
+        return obj
+
+    @staticmethod
+    def _values_dict_from_json(data: dict) -> dict[NkCostValueType, NkCostValue]:
+        result = {}
+        for key, value in data.items():
+            try:
+                value_type = NkCostValueType[key]
+            except KeyError:
+                continue
+            result[value_type] = NkCostValue.from_json(value)
+        return result
+
 
 class NkMeasurementDataMixin(NkCost):
     """Mixin for NkCosts that require measurement data."""
@@ -499,6 +560,11 @@ class NkMeasurementDataMixin(NkCost):
         ## TODO? Add full data?
         data["measurements"] = list(self.measurements.keys())
         return data
+
+    def _from_json(self, data):
+        self.measurements = {}
+        for key in data.get("measurements", []):
+            self.measurements[key] = None
 
 
 class NkCommonCostMixin(NkCost):
@@ -567,3 +633,8 @@ class NkCommonCostMixin(NkCost):
         data = super().to_json()
         data["common_cost_section_weights"] = self.common_cost_section_weights
         return data
+
+    def _from_json(self, data):
+        self.common_cost_section_weights = data.get(
+            "common_cost_section_weights", self.get_default_section_weights_key()
+        )

@@ -487,3 +487,12 @@ class NkCostVEWA(NkCommonCostMixin, NkMeasurementDataMixin, NkTotalCost):
         )
         data["exclude_zero_usage_units"] = self.exclude_zero_usage_units
         return data
+
+    def _from_json(self, data):
+        self.base_cost_factor = data.get("base_cost_factor", 0.3)
+        vewa_category = data.get("vewa_category")
+        if isinstance(vewa_category, int):
+            self.vewa_category = NkCostVEWACategories(vewa_category)
+        else:
+            self.vewa_category = vewa_category
+        self.exclude_zero_usage_units = data.get("exclude_zero_usage_units", False)

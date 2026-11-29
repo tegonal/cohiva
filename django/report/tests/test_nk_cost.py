@@ -277,3 +277,61 @@ class NKReportCostTest(NkReportTestCase):
         self.assertEqual(data["fee_per_unit"], 5.0)
         self.assertEqual(data["fee_per_person"], 4.0)
         self.assertEqual(data["fixed_fees"], {"G001": 100})
+
+    def test_nk_cost_from_json_roundtrip(self):
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        config = {"name": "JSON Test"}
+        cost = NkCost(report, config)
+        cost.split_costs()
+        data = cost.to_json()
+
+        restored = NkCost.from_json(report, data)
+        self.assertEqual(restored.name, cost.name)
+        self.assertEqual(restored.billing_group, cost.billing_group)
+        self.assertEqual(restored.cost_type_id, cost.cost_type_id)
+        self.assertEqual(
+            restored.total_values[NkCostValueType.COST].amount,
+            cost.total_values[NkCostValueType.COST].amount,
+        )
+
+    def test_nk_total_cost_from_json_roundtrip(self):
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        config = {"name": "Total JSON Test", "object_weights": "area", "Betrag": 1000.0}
+        cost = NkTotalCost(report, config)
+        cost.load_input_data()
+        cost.split_costs()
+        data = cost.to_json()
+
+        restored = NkCost.from_json(report, data)
+        self.assertEqual(restored.cost_type_id, "simple_total")
+        self.assertEqual(restored.rental_unit_usage, "area")
+        self.assertEqual(restored._total_amount, 1000.0)
+        self.assertEqual(
+            restored.total_values[NkCostValueType.COST].amount,
+            cost.total_values[NkCostValueType.COST].amount,
+        )
+
+    def test_nk_per_rental_unit_cost_from_json_roundtrip(self):
+        self.configure_test_report_empty()
+        report = NkReportGenerator(self.report, True, output_root="/tmp/")
+        report.load_rental_units()
+        config = {
+            "name": "PerUnit JSON Test",
+            "fee_per_unit": 5.0,
+            "fee_per_person": 4.0,
+            "fixed_fees": {"G001": 100},
+        }
+        cost = NkPerRentalUnitCost(report, config)
+        cost.load_input_data()
+        cost.split_costs()
+        data = cost.to_json()
+
+        restored = NkCost.from_json(report, data)
+        self.assertEqual(restored.cost_type_id, "per_rental_unit")
+        self.assertEqual(restored.fee_per_unit, 5.0)
+        self.assertEqual(restored.fee_per_person, 4.0)
+        self.assertEqual(restored.fixed_fees, {"G001": 100})

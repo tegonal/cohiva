@@ -62,6 +62,10 @@ class NkTotalCost(NkCost):
         data["total_amount"] = self._total_amount
         return data
 
+    def _from_json(self, data):
+        self.rental_unit_usage = data.get("rental_unit_usage", "area")
+        self._total_amount = data.get("total_amount", 0)
+
     def get_assigned_usage(
         self, contract: "NkContract", rental_unit: "NkRentalUnit | None" = None
     ):
@@ -123,6 +127,11 @@ class NkTotalEnergyCost(NkCost):
         data["usage_cost_object_weights"] = self.usage_cost_object_weights
         return data
 
+    def _from_json(self, data):
+        self.base_cost_factor = data.get("base_cost_factor", 0.3)
+        self.base_cost_object_weights = data.get("base_cost_object_weights")
+        self.usage_cost_object_weights = data.get("usage_cost_object_weights")
+
 
 class NkPerRentalUnitCost(NkCost):
     """Costs calculated individually per rental unit based on per-unit and per-person fees.
@@ -178,3 +187,8 @@ class NkPerRentalUnitCost(NkCost):
         data["fee_per_person"] = self.fee_per_person
         data["fixed_fees"] = self.fixed_fees
         return data
+
+    def _from_json(self, data):
+        self.fee_per_unit = data.get("fee_per_unit")
+        self.fee_per_person = data.get("fee_per_person")
+        self.fixed_fees = data.get("fixed_fees")
