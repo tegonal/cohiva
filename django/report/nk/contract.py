@@ -6,7 +6,7 @@ from django.db.models import Q, Sum
 
 from cohiva.utils.countries import normalize_country_code
 from finance.accounting import Account, AccountKey
-from geno.models import Address, Contract, Invoice, InvoiceCategory
+from geno.models import Address, Contract, Invoice
 from geno.utils import nformat
 from report.nk.cost import NkCost
 from report.nk.rental_unit import NkRentalUnit
@@ -77,11 +77,13 @@ class NkContract:
     ) -> float:
         ## NOTE: This implementation is not very robust. It should be improved once the Invoice
         #        and InvoiceCategory models have been refactored. See COHIV-372 and COHIV-207.
+        from report.nk import NkBill
+
         try:
-            invoice_category_nk_ausserordentlich = InvoiceCategory.objects.get(
-                name="Nebenkosten Akonto ausserordentlich"
+            invoice_category_nk_ausserordentlich = NkBill.get_invoice_category(
+                "akonto_recommendation"
             )
-        except InvoiceCategory.DoesNotExist:
+        except ValueError:
             invoice_category_nk_ausserordentlich = None
         akonto_total = 0
         if contract.id >= 0:

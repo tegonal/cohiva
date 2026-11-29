@@ -11,14 +11,15 @@ from django.utils import timezone
 
 from geno.models import (
     Contract,
+    Invoice,
     MonthlyWeights,
     RentalUnit,
     RentalUnitSectionWeights,
     VirtualContract,
 )
-from geno.utils import JSONDecoderDatetime, nformat
+from geno.utils import nformat
 from report.generator import ReportGenerator
-from report.models import ReportOutput
+from report.models import Report, ReportOutput
 from report.nk.bill import NkBill
 from report.nk.contract import NkContract
 from report.nk.cost import NkCost
@@ -261,7 +262,41 @@ class NkReportGenerator(ReportGenerator):
             self.create_bills()
         self.finalize_output()
 
-    def create_bills(self):
+    def regenerate_bill(self, report: Report, contract_id: int | str):
+        self.load_previous_data()
+        self.load_saved_data()
+        # self.active_contracts = [str(contract_id)]
+
+        invoice_id = None
+        if int(contract_id) >= 0:
+            ## Find invoice id
+            invoice_category = NkBill.get_invoice_category()
+            invoice_comment = f"NK {self.period_string}"
+            for invoice in (
+                Invoice.objects.filter(contract__id=contract_id)
+                .filter(invoice_type="Invoice")
+                .filter(invoice_category=invoice_category)
+                .filter(active=True)
+                .order_by("-date")
+            ):
+                if invoice.comment.startswith(invoice_comment):
+                    invoice_id = invoice.id
+                    break
+            if not invoice_id:
+                self.log.append(
+                    f"Could not find corresponding invoice for contract {contract_id}!"
+                )
+        if invoice_id or int(contract_id) < 0:
+            total_building_costs = self.get_cost_sum()
+            contract = self.get_contract_by_id(contract_id)
+            self.create_bill(contract, total_building_costs, regenerate_invoice_id=invoice_id)
+            self.update_report_output()
+        self.delete_temp_files()
+        self.log.append(f"Bill regenerated {contract_id}/{invoice_id}")
+        print("\n".join(self.log))
+        return "OK"
+
+    def create_bills(self, regenerate_invoice_id: int | None = None):
         total_building_costs = self.get_cost_sum()
         for contract in self.contracts:
             if (
@@ -273,44 +308,57 @@ class NkReportGenerator(ReportGenerator):
             if not contract.rental_units:
                 self.log.append(f"Überspringe Vertrag ohne Mietobjekte mit ID {contract.id}.")
                 continue
-            bill = NkBill(
-                contract, self.period_end, self.num_months, self.output_dir, self.dry_run
+            self.create_bill(contract, total_building_costs)
+
+    def create_bill(
+        self,
+        contract: NkContract,
+        total_building_costs: float,
+        regenerate_invoice_id: int | None = None,
+    ):
+        bill = NkBill(
+            contract,
+            self.period_end,
+            self.num_months,
+            self.output_dir,
+            self.dry_run,
+            regenerate_invoice_id=regenerate_invoice_id,
+        )
+        bill.set_templates(
+            self.settings.get("Vorlage:Abrechnung"),
+            self.settings.get("Vorlage:EmpfehlungAkonto"),
+        )
+        filename = f"Nebenkosten-{contract.get_ru_list_string()}-{contract}.pdf"
+        bill.set_output_filename(
+            self.register_output_filename(
+                f"bills/{filename}",
+                filename,
+                "Abrechnungen",
+                regeneration_data=bill.get_regeneration_data(),
             )
-            bill.set_templates(
-                self.settings.get("Vorlage:Abrechnung"),
-                self.settings.get("Vorlage:EmpfehlungAkonto"),
+        )
+        try:
+            bill.create(
+                self.costs,
+                total_building_costs,
+                self.num_months,
+                self.get_context(),
+                previous_data=self.previous_data,
+                period_name=self.period_name,
+                create_energy_graphs=bool(self.settings.get("Ausgabe:Energieverbrauch", True)),
             )
-            filename = f"Nebenkosten-{contract.get_ru_list_string()}-{contract}.pdf"
-            bill.set_output_filename(
-                self.register_output_filename(
-                    f"bills/{filename}",
-                    filename,
-                    "Abrechnungen",
-                    regeneration_data=bill.get_regeneration_data(),
-                )
+            self.log.append(
+                "Did accounting on server and got QR-Bill: %s" % bill.output_pdf_filename
             )
-            try:
-                bill.create(
-                    self.costs,
-                    total_building_costs,
-                    self.num_months,
-                    self.get_context(),
-                    previous_data=self.previous_data,
-                    period_name=self.period_name,
-                    create_energy_graphs=bool(self.settings.get("Ausgabe:Energieverbrauch", True)),
-                )
-                self.log.append(
-                    "Did accounting on server and got QR-Bill: %s" % bill.output_pdf_filename
-                )
-                contract.bill = bill
-            except Exception as e:
-                self.log.append(
-                    "Konnte Abrechnung für Vertrag %s nicht erstellen: %s: %s"
-                    % (contract, e.__class__.__name__, e)
-                )
-                raise RuntimeError(
-                    f"Konnte QR-Rechnung/Buchungen nicht erzeugen.\n\n{self.get_log_tail(5)}"
-                )
+            contract.bill = bill
+        except Exception as e:
+            self.log.append(
+                "Konnte Abrechnung für Vertrag %s nicht erstellen: %s: %s"
+                % (contract, e.__class__.__name__, e)
+            )
+            raise RuntimeError(
+                f"Konnte QR-Rechnung/Buchungen nicht erzeugen.\n\n{self.get_log_tail(5)}"
+            )
 
     def generate_overview_plots(self):
         print("TODO: Call NkOverviewGraph.create_plots(self)")
@@ -799,6 +847,10 @@ class NkReportGenerator(ReportGenerator):
             "period_string": self.period_string,
         }
 
+    def load_from_json(self, data):
+        # TODO: implement
+        pass
+
     def export_json_data(self):
         data = self.to_json()
         filename = self.register_output_filename("data.json", "Rohdaten", "Rohdaten")
@@ -809,16 +861,10 @@ class NkReportGenerator(ReportGenerator):
     #    return self._costs.as_list()
 
     def load_saved_data(self):
-        filename = f"{self.root}/Rohdaten.json"
+        filename = f"{self.root}/data.json"
         with open(filename) as f:
-            data = json.load(f, cls=JSONDecoderDatetime)
-        for dataset in data:
-            setattr(self, dataset, data[dataset])
-        if "cost_indices" not in data:
-            for i in range(len(self.costs)):
-                self.cost_indices[self.costs[i]["name"]] = i
-        if not isinstance(self.active_contracts[0], str):
-            self.active_contracts = list(map(str, self.active_contracts))
+            data = json.load(f)
+        self.load_from_json(data)
 
     def load_previous_data(self):
         period_name = self.settings.get("Vorperiode:Bezeichnung", None)

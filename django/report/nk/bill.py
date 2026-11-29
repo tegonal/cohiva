@@ -30,6 +30,7 @@ class NkBill:
         num_months: int,
         output_dir: str,
         dry_run=True,
+        regenerate_invoice_id: None | int = None,
     ):
         self.contract = contract
         self.billing_date = billing_date
@@ -46,7 +47,7 @@ class NkBill:
         self.output_pdf_filename = None
         self.akonto_recommendation_pdf_filename = None
         self.akonto_recommendation_qr_filename = None
-        self.regenerate_invoice_id = None
+        self.regenerate_invoice_id = regenerate_invoice_id
         self.virtual_contract_account = self._get_virtual_contract_account()
         self.rental_units_data: dict[int, dict] = {}
 
@@ -102,8 +103,9 @@ class NkBill:
             )
         if self._needs_akonto_recommendation(contract_context):
             self._create_akonto_recommendation(contract_context)
-        with AccountingManager() as book:
-            self._do_accounting(contract_context, book)
+        if not self.regenerate_invoice_id:
+            with AccountingManager() as book:
+                self._do_accounting(contract_context, book)
         self._create_final_pdf(self._get_qrbill(contract_context))
 
     def get_regeneration_data(self):
@@ -427,7 +429,7 @@ class NkBill:
         pdfgen.write_file(self.output_pdf_filename)
 
     def _get_qrbill(self, context):
-        invoice_category = self._get_invoice_category()
+        invoice_category = self.get_invoice_category()
         if self.contract.is_virtual:
             ## Virtual contract
             self.invoice_id = 8888888888
@@ -504,7 +506,7 @@ class NkBill:
         return "/tmp/%s" % output_filename
 
     def _get_akonto_qrbill(self, context):
-        invoice_category = self._get_invoice_category(kind="akonto_recommendation")
+        invoice_category = self.get_invoice_category(kind="akonto_recommendation")
         ref_number = get_reference_nr(invoice_category, self.contract.id)
 
         context["qr_account"] = settings.FINANCIAL_ACCOUNTS[AccountKey.DEFAULT_DEBTOR]["iban"]
@@ -560,7 +562,7 @@ class NkBill:
             ## Create invoice for difference (Forderungen>Nebenkosten [1103] -> Forderungen>Mieter [1102])
             ## This will save the book, including the transaction above.
             try:
-                invoice_category = self._get_invoice_category()
+                invoice_category = self.get_invoice_category()
                 invoice = add_invoice(
                     None,
                     invoice_category,
@@ -607,7 +609,9 @@ class NkBill:
             )
 
     @staticmethod
-    def _get_invoice_category(kind="default") -> InvoiceCategory:
+    def get_invoice_category(kind="default") -> InvoiceCategory:
+        ## NOTE: This implementation is not very robust. It should be improved once the Invoice
+        #        and InvoiceCategory models have been refactored. See COHIV-372 and COHIV-207.
         name = "Nebenkostenabrechnung"
         reference_id = 12
         if kind == "akonto_recommendation":

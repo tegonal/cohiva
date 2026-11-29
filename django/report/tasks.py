@@ -5,7 +5,6 @@ from django.conf import settings
 
 from .models import Report
 from .nk.generator import NkReportGenerator
-from .report_nk import regenerate_bill
 
 
 @shared_task
@@ -45,8 +44,9 @@ def generate_nk_report(report_id, dry_run=True):
 def regenerate_nk_output(output_type, report_id, item_id):
     try:
         report = Report.objects.get(pk=report_id)
+        report_generator = NkReportGenerator(report, False, settings.SMEDIA_ROOT)
         if output_type == "contract_bill":
-            regenerate_bill(report, item_id)
+            report_generator.regenerate_bill(report, item_id)
     except Exception:
         if settings.DEBUG:
             raise
