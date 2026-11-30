@@ -759,7 +759,7 @@ class BuildingAdmin(GenoBaseAdmin):
         ("city_zipcode", "city_name", "country"),
         "egid",
         ("value_insurance", "value_build"),
-        "accounting_postfix",
+        ("accounting_postfix", "cost_center"),
         "team",
         "contacts",
         "active",

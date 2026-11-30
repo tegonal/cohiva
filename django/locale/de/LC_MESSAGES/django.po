@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cohiva 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-08 11:04+0100\n"
+"POT-Creation-Date: 2026-11-30 19:29+0100\n"
 "PO-Revision-Date: 2025-10-21 01:30+0200\n"
 "Last-Translator: Cohiva Development Team\n"
 "Language-Team: German\n"
@@ -600,11 +600,21 @@ msgstr ""
 msgid "Übersicht per Stichtag"
 msgstr ""
 
+#: geno/models.py:809
+msgid "Cost center number"
+msgstr "Kostenstelle"
+
 #: geno/models.py:812
+msgid "If left blank, cost center 1PPP will be used (PPP = accounting suffix)."
+msgstr ""
+"Bei leerem Feld wird die Kostenstelle 1PPP verwendet (PPP = Buchhaltungs-"
+"Postfix)."
+
+#: geno/models.py:821
 msgid "Contacts"
 msgstr "Kontakte"
 
-#: geno/models.py:815
+#: geno/models.py:824
 msgid ""
 "Contacts who will receive notifications for this building. When left emtpy, "
 "the default email will be used."
@@ -612,28 +622,28 @@ msgstr ""
 "Kontakte, welche Benachrichtigungen für diese Liegenschaft erhalten sollen. "
 "Wenn leer, wird die Standard E-Mail-Adresse verwendet."
 
-#: geno/models.py:897
+#: geno/models.py:906
 msgid "Membership durations cannot overlap"
 msgstr "Die Laufzeiten der Mitgliedschaften dürfen sich nicht überschneiden"
 
-#: geno/models.py:1138
+#: geno/models.py:1147
 msgid "Related building/contracts"
 msgstr "Verknüpfte Liegenschaften/Verträge"
 
-#: geno/models.py:1190
+#: geno/models.py:1199
 msgid "Contract and building can not both be selected."
 msgstr "Vertrag und Liegenschaft dürfen nicht beide ausgewählt sein."
 
-#: geno/models.py:1195
+#: geno/models.py:1204
 msgid "At least one of payment date or effective from date must be provided."
 msgstr ""
 "Mindestens eines von Zahlungsdatum oder Wirksam ab muss angegeben werden."
 
-#: geno/models.py:1200
+#: geno/models.py:1209
 msgid "Repayment date cannot be before payment date."
 msgstr "Rückzahlungsdatum darf nicht vor dem Zahlungsdatum liegen."
 
-#: geno/models.py:1205
+#: geno/models.py:1214
 msgid "Effective until date cannot be before effective from date."
 msgstr "Wirksam bis darf nicht vor dem Wirksam ab liegen."
 
