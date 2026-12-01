@@ -18,39 +18,17 @@ if ! [[ -v scriptsDir ]]; then
 	readonly scriptsDir
 fi
 source "$scriptsDir/dirs.source.sh"
-
-if ! [[ -v projectDir ]]; then
-	projectDir="$(realpath "$scriptsDir/../")"
-	readonly projectDir
-fi
-
-if ! [[ -v dir_of_tegonal_scripts ]]; then
-	dir_of_tegonal_scripts="$scriptsDir/../lib/tegonal-scripts/src"
-	source "$dir_of_tegonal_scripts/setup_tegonal_scripts.sh" "$dir_of_tegonal_scripts"
-fi
 sourceOnce "$dir_of_github_commons/gt/pull-hook-functions.sh"
 sourceOnce "$dir_of_tegonal_scripts/releasing/release-template.sh"
 sourceOnce "$scriptsDir/before-pr.sh"
 sourceOnce "$scriptsDir/prepare-next-dev-cycle.sh"
 
 function release() {
-	local prepareOnlyParamPatternLong
-	source "$dir_of_tegonal_scripts/releasing/common-constants.source.sh" || die "could not source common-constants.source.sh"
-
-	# shellcheck disable=SC2034   # they seem unused but are necessary in order that parseArguments doesn't create global readonly vars
-	local version prepareOnly
-	# shellcheck disable=SC2034   # they seem unused but are necessary in order that parseArguments doesn't create global readonly vars
-	local branch nextVersion
-	# shellcheck disable=SC2034   # is passed by name to parseArguments
-	local -ra params=(
-		version "$versionParamPattern" "$versionParamDocu"
-		branch "$branchParamPattern" "$branchParamDocu"
-		nextVersion "$nextVersionParamPattern" "$nextVersionParamDocu"
-		prepareOnly "$prepareOnlyParamPattern" "$prepareOnlyParamDocu"
-	)
-	parseArguments params "" "$COHIVA_VERSION" "$@"
-	# we don't check if all args are set (and neither set default values) as we currently don't use
-	# any param in here but just delegate to releaseTemplate.
+	source "$dir_of_tegonal_scripts/releasing/params/release.params.source.sh" || traceAndDie "could not source release.params.source.sh"
+	source "$dir_of_tegonal_scripts/releasing/params/release.params-definition.source.sh" || traceAndDie "could not source release.params-definition.source.sh"
+	parseArguments releaseParams "" "$COHIVA_VERSION" "$@" || return $?
+	source "$dir_of_tegonal_scripts/releasing/params/release.default-args.source.sh" || die "could not source release.default-args.source.sh"
+	exitIfNotAllArgumentsSet releaseParams "" "$COHIVA_VERSION"
 
 	function release_afterVersionHook() {
 		local version projectsRootDir additionalPattern

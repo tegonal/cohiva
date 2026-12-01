@@ -23,7 +23,7 @@ sourceOnce "$scriptsDir/run-shellcheck.sh"
 
 function checkPython() {
 	(
-		cd "$projectDir"
+		cd "$projectDir" || die "could not cd to %s" "$projectDir"
 		ruff check --ignore D
 	)
 }
@@ -33,7 +33,7 @@ function checkPWA() {
 		return
 	fi
 	(
-		cd "$projectDir/pwa"
+		cd "$projectDir/pwa" || die "could not cd to %s" "$projectDir/pwa"
 		yarn build || die "yarn build failed"
 		yarn lint || die "yarn lint failed"
 		yarn prettier || die "prettier failed"
