@@ -135,7 +135,7 @@ django-datetime-widget==0.9.3
     # via -r requirements.in
 django-email-obfuscator==0.1.5
     # via -r requirements.in
-django-filer==3.4.4
+django-filer==3.5.0
     # via -r requirements.in
 django-filter==23.5
     # via wagtail
@@ -264,6 +264,7 @@ pillow==13.0.0
     #   matplotlib
     #   pillow-heif
     #   reportlab
+    #   svglib
     #   wagtail
 pillow-heif==1.3.0
     # via willow
@@ -275,6 +276,8 @@ propcache==0.3.2
     # via
     #   aiohttp
     #   yarl
+py-svg-hush==0.3.0
+    # via django-filer
 pycountry==24.6.1
     # via -r requirements.in
 pycparser==2.22
@@ -305,7 +308,6 @@ pytz==2025.2
     #   django-datetime-widget
     #   djangosaml2idp
     #   piecash
-    #   pysaml2
     #   vobject
 qrbill==1.1.0
     # via -r requirements.in
@@ -347,10 +349,8 @@ sqlalchemy-utils==0.41.2
     # via piecash
 sqlparse==0.6.0
     # via django
-svglib==1.5.1
-    # via
-    #   django-filer
-    #   easy-thumbnails
+svglib==2.5.0
+    # via easy-thumbnails
 svgwrite==1.4.3
     # via qrbill
 telepath==0.3.1
@@ -371,6 +371,7 @@ typing-extensions==4.13.2
     #   django-tasks
     #   django-test-migrations
     #   jwcrypto
+    #   pyopenssl
 tzdata==2025.2
     # via
     #   icalendar

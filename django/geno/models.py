@@ -11,7 +11,7 @@ from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelatio
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.files.storage import FileSystemStorage
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Coalesce
@@ -808,6 +808,15 @@ class Building(GenoBase):
         ),
     )
     accounting_postfix = models.PositiveIntegerField("Buchhaltungs-Postfix", null=True, blank=True)
+    cost_center = models.CharField(
+        _("Cost center number"),
+        max_length=20,
+        blank=True,
+        help_text=_("If left blank, cost center 1PPP will be used (PPP = accounting suffix)."),
+        validators=[
+            RegexValidator(r"^[0-9]+(?:\.[0-9]+)?$")  # Numeric with an optional decimal point
+        ],
+    )
     egid = models.PositiveIntegerField("EGID", null=True, blank=True)
     active = models.BooleanField("Aktiv", default=True)
     contacts = models.ManyToManyField(

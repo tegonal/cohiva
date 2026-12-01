@@ -7,7 +7,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("geno", "0033_building_contacts"),
+        ("geno", "0034_building_cost_center"),
     ]
 
     operations = [
