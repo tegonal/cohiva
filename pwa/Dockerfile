@@ -1,7 +1,7 @@
 # Dockerfile for Quasar PWA with runtime tenant configuration
 
 # Build stage: Install dependencies and prepare source
-FROM node:24-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 
 # Copy Yarn 4 configuration files and package.json
@@ -18,7 +18,7 @@ RUN yarn install --inline-builds
 COPY . .
 
 # Production stage: Lightweight runtime image
-FROM node:24-alpine AS production
+FROM node:26-alpine AS production
 WORKDIR /app
 
 # Install Quasar CLI globally using npm (Yarn 4 doesn't support global installs)
