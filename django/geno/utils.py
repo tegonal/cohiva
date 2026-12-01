@@ -251,7 +251,9 @@ def build_cost_center_number(building=None, rental_units=None, contract=None):
         rental_units = contract.rental_units.all()
     if building is None and rental_units and rental_units[0]:
         building = rental_units[0].building
-    if building and building.accounting_postfix:
+    if building and building.cost_center:
+        return building.cost_center
+    elif building and building.accounting_postfix:
         postfix = "%03d" % building.accounting_postfix
         return f"1{postfix}"
     else:
