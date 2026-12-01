@@ -6,12 +6,16 @@ import pathlib
 import re
 import tempfile
 from subprocess import PIPE, Popen
+from typing import TYPE_CHECKING
 
 from appy.pod.renderer import Renderer
 from django.conf import settings
 from django.contrib import auth
 from django.core.mail import mail_admins
 from django.db.models import Q
+
+if TYPE_CHECKING:
+    from geno.models import Building, Contract, RentalUnit
 
 logger = logging.getLogger("geno")
 
@@ -222,17 +226,29 @@ class JSONDecoderDatetime(json.JSONDecoder):
         return json_dict
 
 
-def build_account(account_prefix, building=None, rental_units=None, contract=None):
-    if (
-        building is None
-        and rental_units is None
-        and contract
-        and contract.rental_units
-        and contract.rental_units.all().exists()
-    ):
-        rental_units = contract.rental_units.all()
-    if building is None and rental_units and rental_units[0]:
-        building = rental_units[0].building
+def build_account(
+    account_prefix: str,
+    building: "Building | None" = None,
+    rental_units: "list[RentalUnit] | None" = None,
+    contract: "Contract | None" = None,
+) -> str | None:
+    """Return the account code for a building-based account.
+
+    Args:
+        account_prefix: The account prefix (e.g. "1312") to use for the account code.
+        building: The building to get the account code for. If provided, this building is used.
+        rental_units: A list of rental units. If provided and building is None, the building of the
+            first unit is used.
+        contract: A contract. If provided and building and rental_units are None, the building of
+            the first rental unit of the contract is used.
+
+    Returns:
+        The account code as string "AAAPPP", where AAA ist the account_prefix and PPP is the
+        accounting_postfix of the building with leading zeros. If the building has no
+        accounting_postfix or if no building can be determined, only the account_prefix is
+        returned.
+    """
+    building = _determine_building(building, rental_units, contract)
     if building and building.accounting_postfix:
         postfix = "%03d" % building.accounting_postfix
         return f"{account_prefix}{postfix}"
@@ -240,7 +256,42 @@ def build_account(account_prefix, building=None, rental_units=None, contract=Non
         return account_prefix
 
 
-def build_cost_center_number(building=None, rental_units=None, contract=None):
+def build_cost_center_number(
+    building: "Building | None" = None,
+    rental_units: "list[RentalUnit] | None" = None,
+    contract: "Contract | None" = None,
+) -> str | None:
+    """Return the cost center number for a building.
+
+    Args:
+        building: The building to get the cost center number for. If provided, this building is
+            used.
+        rental_units: A list of rental units. If provided and building is None, the building of the
+            first unit is used.
+        contract: A contract. If provided and building and rental_units are None, the building of
+            the first rental unit of the contract is used.
+
+    Returns:
+        The cost center number as a string, or None if no building or cost center number can be
+        determined. If the building doesn't have a cost center number, the accounting_postfix is
+        used to build a cost center number in the format "1PPP", where PPP is the
+        accounting_postfix with leading zeros. If neither is available, None is returned.
+    """
+    building = _determine_building(building, rental_units, contract)
+    if building and building.cost_center:
+        return building.cost_center
+    elif building and building.accounting_postfix:
+        postfix = "%03d" % building.accounting_postfix
+        return f"1{postfix}"
+    else:
+        return None
+
+
+def _determine_building(
+    building: "Building | None" = None,
+    rental_units: "list[RentalUnit] | None" = None,
+    contract: "Contract | None" = None,
+) -> "Building | None":
     if (
         building is None
         and rental_units is None
@@ -251,8 +302,4 @@ def build_cost_center_number(building=None, rental_units=None, contract=None):
         rental_units = contract.rental_units.all()
     if building is None and rental_units and rental_units[0]:
         building = rental_units[0].building
-    if building and building.accounting_postfix:
-        postfix = "%03d" % building.accounting_postfix
-        return f"1{postfix}"
-    else:
-        return None
+    return building
