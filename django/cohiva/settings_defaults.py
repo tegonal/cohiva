@@ -115,78 +115,6 @@ OAUTH2_PROVIDER["SCOPES"].update(
 )
 OAUTH2_PROVIDER["OAUTH2_VALIDATOR_CLASS"] = "cohiva.oauth_validators.CohivaOAuth2Validator"
 
-if "portal" in cbc.FEATURES:
-    ## SAML 2.0
-    import saml2
-    import saml2.saml
-
-    SAML_IDP_DJANGO_USERNAME_FIELD = "email"
-    SAML_AUTHN_SIGN_ALG = saml2.xmldsig.SIG_RSA_SHA256
-    SAML_AUTHN_DIGEST_ALG = saml2.xmldsig.DIGEST_SHA256
-    SAML_ENCRYPT_AUTHN_RESPONSE = True
-    SAML_IDP_CONFIG = {
-        "xmlsec_binary": "/usr/bin/xmlsec1",
-        "entityid": "%s/idp/metadata/" % BASE_URL,
-        "description": cbc.SITE_NICKNAME + " Portal",
-        # this block states what services we provide
-        "service": {
-            "idp": {
-                "name": cbc.SITE_NICKNAME + " Portal",
-                "endpoints": {
-                    "single_sign_on_service": [
-                        ("%s/idp/sso/post/" % BASE_URL, saml2.BINDING_HTTP_POST),
-                        ("%s/idp/sso/redirect/" % BASE_URL, saml2.BINDING_HTTP_REDIRECT),
-                    ],
-                    "single_logout_service": [
-                        ("%s/idp/slo/post/" % BASE_URL, saml2.BINDING_HTTP_POST),
-                        ("%s/idp/slo/redirect/" % BASE_URL, saml2.BINDING_HTTP_REDIRECT),
-                    ],
-                },
-                "name_id_format": [
-                    saml2.saml.NAMEID_FORMAT_EMAILADDRESS,
-                    saml2.saml.NAMEID_FORMAT_UNSPECIFIED,
-                ],
-                "sign_response": True,
-                "sign_assertion": True,
-                "want_authn_requests_signed": False,
-            },
-        },
-        # set to 1 to output debugging information
-        "debug": 1,
-        # Signing
-        "key_file": str(BASE_DIR / "cohiva/saml2/private.key"),  # private part (expects str)
-        "cert_file": str(BASE_DIR / "cohiva/saml2/public.pem"),  # public part (expects str)
-        # Encryption
-        "encryption_keypairs": [
-            {
-                "key_file": str(
-                    BASE_DIR / "cohiva/saml2/private.key"
-                ),  # private part (expects str)
-                "cert_file": str(
-                    BASE_DIR / "cohiva/saml2/public.pem"
-                ),  # public part (expects str)
-            }
-        ],
-        "valid_for": 365 * 24,
-        # own metadata settings
-        "contact_person": [
-            {
-                "given_name": "Admin",
-                "sur_name": "Team",
-                "company": cbc.SITE_NAME,
-                "email_address": "support@" + cbc.DOMAIN,
-                "contact_type": "technical",
-            },
-            #'contact_type': 'administrative'},
-        ],
-        # you can set multilanguage information here
-        "organization": {
-            "name": [(cbc.SITE_NAME, "de"), (cbc.SITE_NAME, "en")],
-            "display_name": [(cbc.SITE_NICKNAME, "de"), (cbc.SITE_NICKNAME, "en")],
-            "url": [("https://www." + cbc.DOMAIN, "de"), ("https://www." + cbc.DOMAIN, "en")],
-        },
-    }
-
 AUTHENTICATION_BACKENDS = (
     "django.contrib.auth.backends.ModelBackend",  ## Django default
 )
@@ -1343,18 +1271,6 @@ COHIVA_ADMIN_NAVIGATION = [
                     {"type": "model", "value": "oauth2_provider.RefreshToken"},
                     {"type": "model", "value": "oauth2_provider.IdToken"},
                     {"type": "model", "value": "oauth2_provider.Grant"},
-                ],
-            },
-            {
-                "type": "tabgroup",
-                "name": "SAML2",
-                "items": [
-                    {
-                        "type": "model",
-                        "value": "djangosaml2idp.ServiceProvider",
-                        "icon": "id_card",
-                    },
-                    {"type": "model", "value": "djangosaml2idp.PersistentId"},
                 ],
             },
             {"type": "model", "value": "auditlog.LogEntry", "icon": "history"},
