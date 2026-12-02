@@ -23,7 +23,6 @@ dependencies = [
     "django-tables2==2.7.5",
     "django-unfold==0.78.1",
     "djangorestframework==3.18.2",
-    "djangosaml2idp==0.7.2",
     "gunicorn==22.0.0",
     "html2text==2025.4.15",
     "json-with-comments==1.2.10",

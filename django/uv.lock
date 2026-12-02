@@ -625,7 +625,6 @@ dependencies = [
     { name = "django-treebeard" },
     { name = "django-unfold" },
     { name = "djangorestframework" },
-    { name = "djangosaml2idp" },
     { name = "djlint" },
     { name = "draftjs-exporter" },
     { name = "easy-thumbnails" },
@@ -802,7 +801,6 @@ requires-dist = [
     { name = "django-treebeard", specifier = "==4.7.1" },
     { name = "django-unfold", specifier = "==0.78.1" },
     { name = "djangorestframework", specifier = "==3.18.2" },
-    { name = "djangosaml2idp", specifier = "==0.7.2" },
     { name = "djlint", specifier = "==1.36.4" },
     { name = "draftjs-exporter", specifier = "==2.1.7" },
     { name = "easy-thumbnails", specifier = "==2.10.1" },
@@ -1449,21 +1447,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/3f/8b/2f048189610d58b29ae947f46d9c7d19c20ba427568eac906d6a2277d391/djangorestframework-3.18.2.tar.gz", hash = "sha256:8249bad7715eb37274ce5820fc5d9fd786b7579806589565f52a71c02b35f54b", size = 923551, upload-time = "2026-10-06T20:42:15.116Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/fa/9e/81e5bfbba54f7396233df979befde49e6e13c94c2df21b94555684dddd3e/djangorestframework-3.18.2-py3-none-any.whl", hash = "sha256:a92d6a4e128a2550bd2fe2e02008a9e47fe52c180e130bb438f5ba70ee933a3f", size = 903990, upload-time = "2026-10-06T20:42:13.411Z" },
-]
-
-[[package]]
-name = "djangosaml2idp"
-version = "0.7.2"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "arrow" },
-    { name = "django" },
-    { name = "pysaml2" },
-    { name = "pytz" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/df/f4/9569fc4f0ffbff6b0ddbc8fd3fb7c4e44cc6f43ddacaf8b32f141e0f63d2/djangosaml2idp-0.7.2.tar.gz", hash = "sha256:db634e18e3f3a07444215498bab43d0ab0ef09199d149d0cf1ee4cc44d8c7b48", size = 30807, upload-time = "2020-04-14T21:24:42.62Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/6b/be/6b31656bed0eb9b28b5174b52d3e0ec418be72e97b4e4f0ed756c45896c0/djangosaml2idp-0.7.2-py2.py3-none-any.whl", hash = "sha256:5d7eb69800e73d4c08712a9ebb1c1a41fd88d8ee02cabdbf55e57dfb02ab32b9", size = 29763, upload-time = "2020-04-14T21:24:41.191Z" },
 ]
 
 [[package]]
