@@ -247,8 +247,6 @@ if "portal" in cbc.FEATURES:
         # For oauth
         "oauth2_provider",
         "corsheaders",
-        # For SAML 2.0
-        "djangosaml2idp",
     )
 
 if "cms" in cbc.FEATURES:
