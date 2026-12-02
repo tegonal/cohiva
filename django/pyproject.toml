@@ -1,9 +1,9 @@
 [project]
 name = "cohiva"
 version = "0.1.0"
-description = "Add your description here"
+description = "Cohiva is an open-source tool that facilitates administration and community-building of housing projects."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 dependencies = [
     "appy==1.0.19",
     "caldav==1.4.0",
