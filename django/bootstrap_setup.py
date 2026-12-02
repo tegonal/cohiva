@@ -469,20 +469,24 @@ def setup_venv(python_path, venv_path):
 
 
 def install_dependencies(venv_path):
-    """Install Python dependencies."""
+    """Install Python dependencies using uv."""
     print_step("Installing Python dependencies...")
 
-    if not Path("install_dependencies.sh").exists():
-        print_error("install_dependencies.sh not found. Are you in the django directory?")
-        sys.exit(1)
+    uv_bin = venv_path / "bin" / "uv"
+    if not uv_bin.exists():
+        if check_command_exists("uv"):
+            uv_bin = Path("uv")
+        else:
+            print_step("Installing uv...")
+            pip_path = venv_path / "bin" / "pip"
+            run_command([str(pip_path), "install", "uv"])
+            uv_bin = venv_path / "bin" / "uv"
 
-    # Run install_dependencies.sh with the venv's Python
-    # Pass --yes flag to auto-confirm pip-sync during automated setup
     env = os.environ.copy()
     env["VIRTUAL_ENV"] = str(venv_path)
     env["PATH"] = f"{venv_path / 'bin'}:{env['PATH']}"
 
-    run_command(["./install_dependencies.sh", "--yes"], env=env)
+    run_command([str(uv_bin), "sync"], env=env)
     print_info("Dependencies installed")
 
 

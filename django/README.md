@@ -145,19 +145,12 @@ Example for project `cohiva-demo`:
     python --version
 
     ## Install dependencies
-    ./install_dependencies.sh
+    pip install uv
+    uv sync
 
-The `install_dependencies.sh` script will:
-- Automatically check if the Python version is supported
-- Execute the Python-based installation script (`install.py`)
-- Install pip-tools if not already available
-- Synchronize dependencies using pip-sync
-- Install the patched python-sepa package from the git submodule
-- Apply necessary patches to installed packages
+This installs the `uv` package manager and synchronizes all dependencies from the lockfile (`uv.lock`) into the active virtual environment.
 
-For Docker environments, use:
-
-    ./install_dependencies.sh --environment docker
+For Docker environments, dependencies are installed during the image build.
 
 ## Database Setup
 
@@ -332,26 +325,22 @@ Add `website` to `FEATURES` in `cohiva/base_config.py` and copy `website_example
 
 ## Manage dependencies
 
-Currently pip-tools is used for dependency management.
+This project uses `uv` for dependency management. Dependencies are declared in `pyproject.toml` and locked in `uv.lock`.
 
-Generate/update `requirements.txt` from `requirements.in`:
+Synchronize the virtual environment with the lockfile:
 
-    pip-compile --strip-extras requirements.in   # NOTE: --strip-extras will be default from v8.0.0
+    uv sync
+
+Update the lockfile after changing `pyproject.toml`:
+
+    uv lock
 
 Upgrade packages:
 
-    pip-compile --upgrade-package zipp --strip-extras requirements.in   # Upgrade a single package
-    pip-compile --upgrade --strip-extras requirements.in                # Upgrade ALL packages
+    uv lock --upgrade-package <package>    # Upgrade a single package
+    uv lock --upgrade                       # Upgrade ALL packages
 
-Sync virtual environment with new requirements.txt:
-
-    ./install_dependencies.sh   # Runs install.py which calls pip-sync with appropriate flags
-
-The installation process uses two scripts:
-- `install_dependencies.sh`: Checks for Python version and calls the Python script
-- `install.py`: Python-based installation script that handles all dependency management
-
-**Note:** The Quick Start `./bootstrap.sh` automatically runs `install_dependencies.sh` during initial setup. You only need to run `install_dependencies.sh` manually when updating dependencies after initial setup.
+**Note:** The Quick Start `./bootstrap.sh` automatically sets up the environment and runs `uv sync` during initial setup. You only need to run `uv sync` manually when updating dependencies after the initial setup.
 
 ## Docker Compose for Development
 
