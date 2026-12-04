@@ -65,11 +65,6 @@ if hasattr(cbc, "DOCKER_IP"):
 # Developer hosts for debugging
 INTERNAL_IPS = ("localhost", "127.0.0.1")
 
-## For use behind a proxy
-## https://stackoverflow.com/questions/32631903/
-## django-rest-framework-reverse-relationship-breaks-when-behind-proxy
-USE_X_FORWARDED_HOST = True
-
 ## CORS for OAuth and API (https://pypi.org/project/django-cors-headers/)
 CORS_ALLOWED_ORIGINS = [
     "https://chat." + cbc.DOMAIN,
@@ -661,6 +656,7 @@ GENO_ID = cbc.SITE_NICKNAME
 GENO_FILENAME_STR = GENO_ID
 GENO_NAME = cbc.SITE_NAME
 GENO_DEFAULT_EMAIL = "info@" + cbc.DOMAIN
+GENO_DEFAULT_BCC_EMAIL = None  # GENO_DEFAULT_EMAIL will be used if set to None. Set it to "" if the default BCC address should be empty.
 GENO_WEBSITE = "www." + cbc.DOMAIN
 GENO_FORMAL = False
 GENO_CARDDAV_URI = None
@@ -1391,6 +1387,7 @@ COHIVA_ADMIN_NAVIGATION = [
                     {"type": "model", "value": "djangosaml2idp.PersistentId"},
                 ],
             },
+            {"type": "model", "value": "auditlog.LogEntry", "icon": "history"},
             {"type": "model", "value": "geno.LookupTable", "icon": "table_chart"},
             {
                 "type": "tabgroup",
@@ -1541,3 +1538,32 @@ COHIVA_TEXT_FONT = "Liberation Serif"
 AUDITLOG_INCLUDE_ALL_MODELS = True
 AUDITLOG_EXCLUDE_TRACKING_FIELDS = ("ts_created", "ts_modified")
 AUDITLOG_MASK_TRACKING_FIELDS = ("api_secret",)
+AUDITLOG_EXCLUDE_TRACKING_MODELS = (
+    "sessions.Session",
+    "oauth2_provider.Grant",
+    "oauth2_provider.AccessToken",
+    "oauth2_provider.RefreshToken",
+    "oauth2_provider.IDToken",
+    "oauth2_provider.DeviceGrant",
+    "portal.OAuthUserStats",
+    "credit_accounting.Transaction",
+    "wagtailcore",
+    "wagtailadmin",
+    "wagtailusers",
+)
+# Settings for specific models can be set with AUDITLOG_INCLUDE_TRACKING_MODELS. All other models
+# are registered with the default settings (if AUDITLOG_INCLUDE_ALL_MODELS is True and if they are
+# not listed in AUDITLOG_EXCLUDE_TRACKING_MODELS)
+AUDITLOG_INCLUDE_TRACKING_MODELS = (
+    {
+        "model": "auth.User",
+        "exclude_fields": ["last_login"],
+    },
+)
+if "credit_accounting" in cbc.FEATURES:
+    AUDITLOG_INCLUDE_TRACKING_MODELS += (
+        {
+            "model": "credit_accounting.Account",
+            "exclude_fields": ["balance"],
+        },
+    )

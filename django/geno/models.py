@@ -10,7 +10,8 @@ from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.files.storage import FileSystemStorage
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Coalesce
@@ -42,6 +43,8 @@ from geno.utils import (
 )  # , send_info_mail, send_error_mail
 
 logger = logging.getLogger("access_portal")
+
+smedia_storage = FileSystemStorage(location=settings.SMEDIA_ROOT)
 
 
 ## Abstract base class
@@ -810,8 +813,26 @@ class Building(GenoBase):
         ),
     )
     accounting_postfix = models.PositiveIntegerField("Buchhaltungs-Postfix", null=True, blank=True)
+    cost_center = models.CharField(
+        _("Cost center number"),
+        max_length=20,
+        blank=True,
+        help_text=_("If left blank, cost center 1PPP will be used (PPP = accounting suffix)."),
+        validators=[
+            RegexValidator(r"^[0-9]+(?:\.[0-9]+)?$")  # Numeric with an optional decimal point
+        ],
+    )
     egid = models.PositiveIntegerField("EGID", null=True, blank=True)
     active = models.BooleanField("Aktiv", default=True)
+    contacts = models.ManyToManyField(
+        Address,
+        verbose_name=_("Contacts"),
+        blank=True,
+        help_text=_(
+            "Contacts who will receive notifications for this building. "
+            "When left emtpy, the default email will be used."
+        ),
+    )
 
     @property
     def full_name(self):
@@ -1345,7 +1366,6 @@ class Share(GenoBase):
             ("canview_share_overview", "Can see share overview"),
             ("confirm_share", "Kann Betiligungen bestätigen"),
             ("share_interest_statements", "Kann Zins-/Kontoauszüge erstellen und Zinsen anpassen"),
-            ("share_mailing", "Kann Mailing zu Beteiligungen erstellen"),
         )
 
     @classmethod
@@ -1437,6 +1457,16 @@ class Document(GenoBase):
     doctype = models.ForeignKey(DocumentType, verbose_name="Dokumenttyp", on_delete=models.CASCADE)
     data = models.TextField("Data")
 
+    # File to store generated Document data (.pdf or .odt)
+    file = models.FileField(
+        "Datei",
+        upload_to="geno/documents/%Y/%m",
+        storage=smedia_storage,
+        blank=True,
+        null=True,
+        help_text="Gespeicherte Dokumentdatei (.pdf oder .odt)",
+    )
+
     ## Generic relation to object
     content_type = models.ForeignKey(
         ContentType, verbose_name="Verknüpft mit", on_delete=models.CASCADE
@@ -1464,8 +1494,12 @@ class Document(GenoBase):
         return [
             {
                 "path": f"/geno/documents/{self.doctype.name}/{self.pk}/download/",
-                "title": "Dokument neu erzeugen",
-            }
+                "title": "Dokument herunterladen",
+            },
+            {
+                "path": f"/geno/documents/{self.doctype.name}/{self.pk}/recreate/",
+                "title": "Dokument neu erzeugen (mit aktuellen Daten)",
+            },
         ]
 
     class Meta:

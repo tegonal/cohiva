@@ -32,10 +32,18 @@
       "groupName": "npm Packages Updates (minor/patch)",
       "schedule": ["* * 1 * *"]
     },
-	{
-	  "matchManagers":  ["github-action","dockerfile","docker-compose"],
-	  "enabled": false
-	}
+    {
+      "matchManagers":  ["github-actions"],
+      "minimumReleaseAge": "30 days",
+      "groupName": "GitHub Actions Updates",
+      "schedule": ["* * 1 * *"]
+    },
+    {
+      "matchManagers":  ["dockerfile","docker-compose"],
+      "minimumReleaseAge": "30 days",
+      "groupName": "Docker Updates",
+      "schedule": ["* * 1 * *"]
+    }
   ],
     "vulnerabilityAlerts": {
     "enabled": true

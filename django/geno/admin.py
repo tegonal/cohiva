@@ -388,8 +388,9 @@ class ObjectActionsMixin:
 
             dropdown_items = self.get_dropdown_actions(object, request)
 
-            if dropdown_items:
-                response.context_data["actions_detail"].append(
+            actions_detail = response.context_data.get("actions_detail")
+            if dropdown_items and isinstance(actions_detail, list):
+                actions_detail.append(
                     {
                         "title": str(_("Aktionen")),
                         "path": None,
@@ -827,8 +828,9 @@ class BuildingAdmin(GenoBaseAdmin):
         ("city_zipcode", "city_name", "country"),
         "egid",
         ("value_insurance", "value_build"),
-        "accounting_postfix",
+        ("accounting_postfix", "cost_center"),
         "team",
+        "contacts",
         "active",
         ("ts_created", "ts_modified"),
         "links",
@@ -839,6 +841,7 @@ class BuildingAdmin(GenoBaseAdmin):
     list_filter = [("active", BooleanFieldDefaultTrueListFilter)]
     search_fields = ["name", "description", "team"]
     inlines = [BuildingRentalUnitWeightTypeInline]
+    autocomplete_fields = ["contacts"]
 
 
 @admin.register(Tenant)
@@ -1180,6 +1183,7 @@ class DocumentAdmin(ObjectActionsMixin, GenoBaseAdmin):
         "name",
         "doctype",
         "data",
+        "file",
         "content_type",
         "comment",
         ("ts_created", "ts_modified"),

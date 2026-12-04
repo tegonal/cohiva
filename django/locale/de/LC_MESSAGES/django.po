@@ -170,23 +170,23 @@ msgstr "Export"
 msgid "Export ADIT"
 msgstr "Export ADIT"
 
-#: geno/admin.py:1119
+#: geno/admin.py:1052
 msgid "Current extract"
 msgstr "Auszug aktuell"
 
-#: geno/admin.py:1128
+#: geno/admin.py:1061
 msgid "Extract as of end of prior year"
 msgstr "Auszug per Ende Vorjahr"
 
-#: geno/admin.py:1901
+#: geno/admin.py:1652
 msgid "Untervertrag hinzufügen"
 msgstr "Untervertrag hinzufügen"
 
-#: geno/admin.py:1926
+#: geno/admin.py:1677
 msgid "Report Pflichtanteile/Belegung"
 msgstr "Report Pflichtanteile/Belegung"
 
-#: geno/admin.py:2260
+#: geno/admin.py:1978
 msgid "Mietobjektspiegel"
 msgstr ""
 
@@ -617,29 +617,51 @@ msgstr ""
 msgid "Übersicht per Stichtag"
 msgstr ""
 
-#: geno/models.py:910
+#: geno/models.py:809
+msgid "Cost center number"
+msgstr "Kostenstelle"
+
+#: geno/models.py:812
+msgid "If left blank, cost center 1PPP will be used (PPP = accounting suffix)."
+msgstr ""
+"Bei leerem Feld wird die Kostenstelle 1PPP verwendet (PPP = Buchhaltungs-"
+"Postfix)."
+
+#: geno/models.py:821
+msgid "Contacts"
+msgstr "Kontakte"
+
+#: geno/models.py:824
+msgid ""
+"Contacts who will receive notifications for this building. When left emtpy, "
+"the default email will be used."
+msgstr ""
+"Kontakte, welche Benachrichtigungen für diese Liegenschaft erhalten sollen. "
+"Wenn leer, wird die Standard E-Mail-Adresse verwendet."
+
+#: geno/models.py:906
 msgid "Membership durations cannot overlap"
 msgstr "Die Laufzeiten der Mitgliedschaften dürfen sich nicht überschneiden"
 
-#: geno/models.py:1151
+#: geno/models.py:1147
 msgid "Related building/contracts"
 msgstr "Verknüpfte Liegenschaften/Verträge"
 
-#: geno/models.py:1203
+#: geno/models.py:1199
 msgid "Contract and building can not both be selected."
 msgstr ""
 "Es können nicht Vertrag und Liegenschaft gleichzeitig ausgewählt werden."
 
-#: geno/models.py:1208
+#: geno/models.py:1204
 msgid "At least one of payment date or effective from date must be provided."
 msgstr ""
 "Mindestens eines von Zahlungsdatum oder Wirksam ab muss angegeben werden."
 
-#: geno/models.py:1213
+#: geno/models.py:1209
 msgid "Repayment date cannot be before payment date."
 msgstr "Rückzahlungsdatum darf nicht vor dem Zahlungsdatum liegen."
 
-#: geno/models.py:1218
+#: geno/models.py:1214
 msgid "Effective until date cannot be before effective from date."
 msgstr "Wirksam bis darf nicht vor dem Wirksam ab liegen."
 
@@ -706,7 +728,7 @@ msgstr ""
 msgid "Beschreibung"
 msgstr "Beschreibung"
 
-#: geno/tables.py:171 geno/tables.py:178 geno/views.py:4090
+#: geno/tables.py:171 geno/tables.py:178 geno/views.py:4101
 msgid "Rechnung"
 msgstr ""
 
@@ -1142,6 +1164,10 @@ msgstr "Log anzeigen"
 msgid "Datei hochladen und verarbeiten"
 msgstr "Datei hochladen und verarbeiten"
 
+#: geno/tests/test_views.py:456 geno/views.py:3885
+msgid "This contract is missing a billing address."
+msgstr "Dieser Vertrag hat keine Rechnungsadresse."
+
 #: geno/views.py:239
 #, python-brace-format
 msgid "Action '{action}' is not implemented."
@@ -1295,23 +1321,23 @@ msgstr ""
 msgid "Schritt 3 - Aktionen ausführen"
 msgstr ""
 
-#: geno/views.py:3724
+#: geno/views.py:3727
 msgid "Die ersten 3 Nächte sind gemäss Reglement Jokerzimmer kostenlos."
 msgstr ""
 
-#: geno/views.py:3728
+#: geno/views.py:3731
 msgid "X Nächte à Fr. 22.00, Gästezimmer 003"
 msgstr ""
 
-#: geno/views.py:3733
+#: geno/views.py:3736
 msgid "X Nächte à Fr. 17.00, Gästezimmer 410"
 msgstr ""
 
-#: geno/views.py:3738
+#: geno/views.py:3741
 msgid "X Nächte à Fr. 17.00, Gästezimmer 509"
 msgstr ""
 
-#: geno/views.py:3746
+#: geno/views.py:3749
 msgid ""
 "Vielen Dank für die Beitrittserklärung. Die Mitgliedschaft in der "
 "Genossenschaft ist verbunden mit dem Zeichnen von Anteilscheinen und einer "
@@ -1319,45 +1345,45 @@ msgid ""
 "Zahlungseingang folgt dann die Bestätigung der Mitgliedschaft."
 msgstr ""
 
-#: geno/views.py:3753
+#: geno/views.py:3756
 msgid "Beitrittsgebühr Genossenschaft"
 msgstr ""
 
-#: geno/views.py:3758
+#: geno/views.py:3761
 msgid "Zeichnung von 1 Anteilschein der Genossenschaft"
 msgstr ""
 
-#: geno/views.py:4056
+#: geno/views.py:4067
 msgid "Mietzinsrechnung erstellen"
 msgstr ""
 
-#: geno/views.py:4093
+#: geno/views.py:4104
 msgid "Rechnungen"
 msgstr ""
 
-#: geno/views.py:4102
+#: geno/views.py:4113
 #, python-format
 msgid "Ungültige Aktion: %s"
 msgstr ""
 
-#: geno/views.py:4135
+#: geno/views.py:4146
 msgid "Optionen"
 msgstr ""
 
-#: geno/views.py:4137
+#: geno/views.py:4148
 #, python-format
 msgid "Probelauf: %s"
 msgstr ""
 
-#: geno/views.py:4137
+#: geno/views.py:4148
 msgid "Ja"
 msgstr ""
 
-#: geno/views.py:4137
+#: geno/views.py:4148
 msgid "Nein"
 msgstr ""
 
-#: geno/views.py:4138
+#: geno/views.py:4149
 #, python-format
 msgid "Rechnungen bis: %s"
 msgstr ""

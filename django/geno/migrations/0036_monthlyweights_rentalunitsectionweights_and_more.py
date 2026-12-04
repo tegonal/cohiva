@@ -91,7 +91,7 @@ def populate_initial(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("geno", "0032_tenantsview_active_fix"),
+        ("geno", "0035_document_file_and_more"),
     ]
 
     operations = [

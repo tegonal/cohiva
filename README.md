@@ -1,6 +1,6 @@
 <!-- for main -->
 
-[![Download](https://img.shields.io/badge/Download-v1.5.3-%23007ec6)](https://github.com/tegonal/cohiva/releases/tag/v1.5.3)
+[![Download](https://img.shields.io/badge/Download-v1.5.6-%23007ec6)](https://github.com/tegonal/cohiva/releases/tag/v1.5.6)
 [![AGPL 3](https://img.shields.io/badge/%E2%9A%96-AGPL%203-%230b45a6)](https://www.gnu.org/licenses/agpl-3.0.en.html "License")
 [![Quality Assurance](https://github.com/tegonal/cohiva/actions/workflows/quality-assurance.yml/badge.svg?event=push&branch=develop)](https://github.com/tegonal/cohiva/actions/workflows/quality-assurance.yml?query=branch%3Adevelop)
 [![Coverage](https://raw.githubusercontent.com/tegonal/cohiva/python-coverage-comment-action-data/badge.svg)](https://htmlpreview.github.io/?https://github.com/tegonal/cohiva/blob/python-coverage-comment-action-data/htmlcov/index.html)
@@ -9,7 +9,7 @@
 <!-- for main end -->
 <!-- for release -->
 <!--
-[![Download](https://img.shields.io/badge/Download-v1.5.3-%23007ec6)](https://github.com/tegonal/cohiva/releases/tag/v1.5.3)
+[![Download](https://img.shields.io/badge/Download-v1.5.6-%23007ec6)](https://github.com/tegonal/cohiva/releases/tag/v1.5.6)
 [![AGPL 3](https://img.shields.io/badge/%E2%9A%96-AGPL%203-%230b45a6)](https://www.gnu.org/licenses/agpl-3.0.en.html "License")
 [![Newcomers Welcome](https://img.shields.io/badge/%F0%9F%91%8B-Newcomers%20Welcome-blueviolet)](https://github.com/tegonal/cohiva/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22 "Ask in discussions for help")
 -->
@@ -29,7 +29,7 @@ For more information see https://www.cohiva.ch (in German).
 ❗ You are taking a *sneak peek* at the next version. It could be that some features you find on this page are not
 released yet.
 Please have a look at the README of the corresponding release/git tag. Latest
-version: [README of v1.5.3](https://github.com/tegonal/cohiva/tree/v1.5.3/README.md).
+version: [README of v1.5.6](https://github.com/tegonal/cohiva/tree/v1.5.6/README.md).
 
 ---
 
@@ -46,12 +46,11 @@ version: [README of v1.5.3](https://github.com/tegonal/cohiva/tree/v1.5.3/README
 - See [README.md](django/README.md) for the Django component.
 - See [README.md](pwa/README.md) for the Quasar/Vue.js app component.
 
-<!--
 # Documentation
 
-No documentation yet.
-Use github-pages? <https://tegonal.github.io/cohiva>.
--->
+User documentation is available in our [wiki](https://wiki.cohiva.ch/). It is continuously improved and expanded by the community.
+
+Contributions are welcome! If you'd like to help, feel free to share your feedback or request a wiki account to contribute directly.
 
 # Contributors and contribute
 
@@ -60,7 +59,7 @@ as well as all other contributors (e.g. bug reporters, feature request creators 
 
 You are more than welcome to contribute as well:
 
-- star this repository if you like/use it
+- star this repository if you like it
 - [open a bug](https://github.com/tegonal/cohiva/issues/new?template=bug_report.md) if you find one
 - Open a [new discussion](https://github.com/tegonal/cohiva/discussions/new?category=ideas) if you are missing a
   feature

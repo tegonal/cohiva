@@ -41,7 +41,7 @@ services:
       retries: 5
 
   mailpit:
-    image: docker.io/axllent/mailpit:v1.28
+    image: docker.io/axllent/mailpit:v1.32
     container_name: cohiva-dev-mailpit
     restart: unless-stopped
     ports:
