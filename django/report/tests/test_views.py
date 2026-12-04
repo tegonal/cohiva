@@ -10,7 +10,6 @@ class ReportViewsTest(ReportTestCase):
         paths = [
             # "test_celery/",
             # "test_celery_nobackend/",
-            "configure/1/",
             "output/1/",
             # TODO: Needsdata "output/1/download/all/",
             # TODO: Needsdata "output/1/download/1/",

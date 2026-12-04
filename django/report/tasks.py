@@ -24,7 +24,6 @@ def generate_nk_report(report_id, dry_run=True):
     report = Report.objects.get(pk=report_id)
     try:
         report_generator = NkReportGenerator(report, dry_run, settings.SMEDIA_ROOT)
-        # log = main(report, dry_run)
         report_generator.generate()
         if dry_run:
             report.state = "generated_dryrun"
