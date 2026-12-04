@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from django.utils.translation import gettext_lazy as _
 
+from cohiva.utils.serialization import dict_keys_to_int
 from geno.utils import nformat
 from report.nk.rental_unit import NkVirtualRentalUnitId
 
@@ -406,7 +407,7 @@ class NkCostZEVStromallmend(NkCommonCostMixin, NkMeasurementDataMixin, NkCost):
         return data
 
     def _from_json(self, data):
-        self._strom_data = data.get("strom_data", {})
+        self._strom_data = dict_keys_to_int(data.get("strom_data", {}))
         self._building_totals = data.get("building_totals", {})
         self.tarif_eigenstrom = data.get("tarif_eigenstrom", 0)
         self.tarif_einspeiseverguetung = data.get("tarif_einspeiseverguetung", 12 * [0])

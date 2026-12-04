@@ -36,7 +36,7 @@ class NkBill:
         self.billing_date = billing_date
         self.invoice_date = datetime.date.today()
         self.num_months = num_months
-        self.invoice_id = None
+        self.invoice_id = regenerate_invoice_id
         self.dry_run = dry_run
         self.output_dir = output_dir
         self.rental_unit_files = []
@@ -47,7 +47,7 @@ class NkBill:
         self.output_pdf_filename = None
         self.akonto_recommendation_pdf_filename = None
         self.akonto_recommendation_qr_filename = None
-        self.regenerate_invoice_id = regenerate_invoice_id
+        self.regenerate_invoice = bool(regenerate_invoice_id)
         self.virtual_contract_account = self._get_virtual_contract_account()
         self.rental_units_data: dict[int, dict] = {}
 
@@ -103,7 +103,7 @@ class NkBill:
             )
         if self._needs_akonto_recommendation(contract_context):
             self._create_akonto_recommendation(contract_context)
-        if not self.regenerate_invoice_id:
+        if not self.regenerate_invoice:
             with AccountingManager() as book:
                 self._do_accounting(contract_context, book)
         self._create_final_pdf(self._get_qrbill(contract_context))
@@ -114,7 +114,7 @@ class NkBill:
         return {
             "type": "nk_bills",
             "contract_id": self.contract.id,
-            "invoice_id": self.regenerate_invoice_id,
+            "invoice_id": self.invoice_id,
         }
 
     def _get_rental_unit_context(
@@ -442,7 +442,6 @@ class NkBill:
         else:
             if self.dry_run:
                 self.invoice_id = 9999999999
-
             ref_number = get_reference_nr(invoice_category, self.contract.id, self.invoice_id)
             output_filename = "Rechnung_%s_%s_%s.pdf" % (
                 invoice_category.name,
@@ -658,7 +657,7 @@ class NkBill:
             "output_pdf_filename": self.output_pdf_filename,
             "akonto_recommendation_pdf_filename": self.akonto_recommendation_pdf_filename,
             "akonto_recommendation_qr_filename": self.akonto_recommendation_qr_filename,
-            "regenerate_invoice_id": self.regenerate_invoice_id,
+            "regenerate_invoice": self.regenerate_invoice,
             "rental_units_data": self.rental_units_data,
         }
 
@@ -684,9 +683,7 @@ class NkBill:
         obj.output_pdf_filename = data.get("output_pdf_filename")
         obj.akonto_recommendation_pdf_filename = data.get("akonto_recommendation_pdf_filename")
         obj.akonto_recommendation_qr_filename = data.get("akonto_recommendation_qr_filename")
-        obj.regenerate_invoice_id = data.get("regenerate_invoice_id")
+        obj.regenerate_invoice = data.get("regenerate_invoice")
         obj.virtual_contract_account = obj._get_virtual_contract_account()
-        obj.rental_units_data = {
-            int(k): v for k, v in data.get("rental_units_data", {}).items()
-        }
+        obj.rental_units_data = {int(k): v for k, v in data.get("rental_units_data", {}).items()}
         return obj

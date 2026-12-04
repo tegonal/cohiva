@@ -9,7 +9,9 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
+from cohiva.utils.serialization import dict_keys_to_int
 from geno.models import (
+    Building,
     Contract,
     Invoice,
     MonthlyWeights,
@@ -19,104 +21,27 @@ from geno.models import (
 )
 from geno.utils import nformat
 from report.generator import ReportGenerator
-from report.models import Report, ReportOutput
+from report.models import ReportOutput
 from report.nk.bill import NkBill
 from report.nk.contract import NkContract
 from report.nk.cost import NkCost
 from report.nk.cost_config import BaseSettingsConfig, CostConfig
 from report.nk.export_csv import ExportCSV
 from report.nk.rental_unit import NkRentalUnit, NkVirtualRentalUnitId
-from report.nk.section import NK_DEFAULT_SECTIONS
-
-# Section weights that were hard-coded. Now the weights are loaded from
-# RentalUNitSectionWeights
-# NK_SECTION_WEIGHTS = {
-#     "default": {"Allgemein": 1.0, "Wohnen": 1.0, "Gewerbe": 1.0, "Lager": 1.0},
-#     #'ohne_lager': {'Allgemein': 1.0, 'Wohnen': 1.0, 'Gewerbe': 1.0, 'Lager': 0.0},
-#     "nur_wohnen": {"Allgemein": 0.0, "Wohnen": 1.0, "Gewerbe": 0.0, "Lager": 0.0},
-#     "radiatoren": {"Allgemein": 0.0, "Wohnen": 0.01, "Gewerbe": 1.0, "Lager": 0.0},
-#     "lueftung": {
-#         "Allgemein": 0.0,
-#         "Wohnen": 0.35,
-#         "Gewerbe": 0.55,
-#         "Lager": 0.1,
-#     },  ## Abschätzung aus Luftmenge, Betriebszeiten, Temperatur
-#     "wasser_allgemein": {"Allgemein": 0.0, "Wohnen": 1.0, "Gewerbe": 0.5, "Lager": 0.5},
-#     #'allgemeinstrom': {'Allgemein': 0.0, 'Wohnen': 1.0, 'Gewerbe': 1.0, 'Lager': 1.0},
-#     "reinigung": {"Allgemein": 0.0, "Wohnen": 0.7, "Gewerbe": 1.0, "Lager": 1.0},
-# }
-
-# Monthly weights that were hard-coded. Now the weights are loaded from
-# MonthlyWeights
-# Dict key is the month number (1 = Jan, ..., 12 = Dec)
-# NK_MONTHLY_WEIGHTS = {
-#     "default": {
-#         1: 1,
-#         2: 1,
-#         3: 1,
-#         4: 1,
-#         5: 1,
-#         6: 1,
-#         7: 1,
-#         8: 1,
-#         9: 1,
-#         10: 1,
-#         11: 1,
-#         12: 1,
-#     },
-#     "heizgradtage_mit_ww": {
-#         1: 13.6,
-#         2: 12.1,
-#         3: 11.5,
-#         4: 9.3,
-#         5: 5.6,
-#         6: 3.7,
-#         7: 3.7,
-#         8: 3.6,
-#         9: 3.7,
-#         10: 9.5,
-#         11: 10.7,
-#         12: 13.0,
-#     },
-#     "heizgradtage_ohne_ww": {
-#         1: 17.5,
-#         2: 14.5,
-#         3: 13.5,
-#         4: 9.5,
-#         5: 3.5,
-#         6: 0,
-#         7: 0,
-#         8: 0,
-#         9: 1.0,
-#         10: 10.0,
-#         11: 13.5,
-#         12: 17.0,
-#     },
-# }
+from report.nk.section import NK_DEFAULT_SECTIONS, NkSection
 
 
 class NkReportGenerator(ReportGenerator):
-    # default_settings = {
-    #    "Ausgabe:Plots": False,
-    #    "Ausgabe:QR-Rechnungen": False,
-    #    "Strom:Korrekturen": {},
-    #    "Strom:Tarif:Korrekturen": {},
-    #    "Liegenschaften": [],
-    # }
-
     EXPORT_VERSION = 1
 
     def __init__(self, report, dry_run, output_root, *args, **kwargs):
         super().__init__(report, *args, **kwargs)
-        # self.settings = deepcopy(self.default_settings)
-        # self.settings.update(self.get_base_settings())
         self.settings = self.get_base_settings()
 
         self.start_year = self._get_settings_int("Startjahr")
         self.start_month = self._get_settings_int("Startmonat", 7)
         self.num_months = self._get_settings_int("Anzahl Monate", 12)
         self.num_months_passed = 0
-        self.period_start_index = 0
         self.dry_run = dry_run
 
         self.dates: list[dict[str, datetime.date]] = self.init_dates()
@@ -127,75 +52,10 @@ class NkReportGenerator(ReportGenerator):
         self.building = None
         self.contracts: list[NkContract] = []
 
-        self.object_messung = {}
-        self.object_weights = [
-            "area",
-            "messung_warmwasser",
-            "area_warmwasser",
-            "min_occupancy",
-            "messung_heizung",
-            "volume",
-            "messung_wasser",
-        ]
-        self.totals = {}
-
         self.previous_data = {}
-
-        self.strom_total = {
-            "solar_eigen": {"kwh": 12 * [0], "chf": 12 * [0]},
-            "solar_speicher": {"kwh": 12 * [0], "chf": 12 * [0]},
-            "solar_einkauf": {"kwh": 12 * [0], "chf": 12 * [0]},
-            "ew_hoch": {"kwh": 12 * [0], "chf": 12 * [0]},
-            "ew_nieder": {"kwh": 12 * [0], "chf": 12 * [0]},
-            "korrektur": {"kwh": 12 * [0], "chf": 12 * [0]},
-            "total": {"kwh": 12 * [0], "chf": 12 * [0]},
-            "total_netz": {"kwh": 12 * [0], "chf": 12 * [0]},
-            "total_sect": {},
-        }
-
-        # self.admin_fee_factor = float(self.config["Verwaltungsaufwand:Faktor"]) / 100.0
 
         self.section_weights = self._load_section_weights()
         self.monthly_weights = self._load_monthly_weights()
-
-        # self.virtual_contracts = {
-        #    "-1": "Gästezimmer",
-        #    "-2": "Sitzungszimmer",
-        #    "-3": "Geschäftsstelle",
-        #    "-4": "Holliger",
-        #    "-5": "Allgemein",
-        #    "-6": "Leerstand",
-        # }
-
-        # self.virtual_contracts_map = {
-        #     "003": "-1",
-        #     "410": "-1",
-        #     "509": "-1",
-        #     "9907": "-2",
-        #     "9909": "-2",
-        #     "9912": "-2",
-        #     "9932": "-3",
-        #     "9931": "-4",
-        #     "9728": "-4",
-        #     "9729": "-4",
-        #     "604": "-5",  # Dachküche
-        #     "9913": "-5",  # Teeküche
-        # }
-
-        # self.categories = OrderedDict()
-        # self.categories["hauswart"] = {"i": 0, "label": "Hauswart/Reinigung/Kehricht/Serviceabos"}
-        # self.categories["waerme_wasser_grund"] = {
-        #     "i": 1,
-        #     "label": "Heizung/Warmwasser/Wasser/Abwasser allg.",
-        # }
-        # self.categories["strom_allgemein"] = {"i": 2, "label": "Allgemeinstrom"}
-        # self.categories["waerme_wasser_verbrauch"] = {
-        #     "i": 3,
-        #     "label": "Heizung/Warmwasser/Wasser/Abwasser indiv. Verbrauch",
-        # }
-        # self.categories["strom"] = {"i": 4, "label": "Strom indiv. Verbrauch"}
-        # self.categories["internet"] = {"i": 5, "label": "Internet/WLAN"}
-        # self.categories["verwaltung"] = {"i": 6, "label": "Verwaltungsaufwand"}
 
         ## Logging
         self.log = []
@@ -239,12 +99,13 @@ class NkReportGenerator(ReportGenerator):
 
     def init_costs(self):
         self.set_costs_defaults()
-        # self.set_costs_from_config()
 
     def generate(self):
         self.load_rental_units()
         self.load_contracts()
         self.load_costs()
+        if not self.costs:
+            raise ValueError("Keine Kostenobjekte in der Report-Konfiguration gefunden.")
         self.split_costs_by_objects()
         self.update_costs()
 
@@ -262,16 +123,15 @@ class NkReportGenerator(ReportGenerator):
             self.create_bills()
         self.finalize_output()
 
-    def regenerate_bill(self, report: Report, contract_id: int | str):
+    def regenerate_bill(self, contract_id: int | str):
         self.load_previous_data()
         self.load_saved_data()
-        # self.active_contracts = [str(contract_id)]
 
         invoice_id = None
         if int(contract_id) >= 0:
             ## Find invoice id
             invoice_category = NkBill.get_invoice_category()
-            invoice_comment = f"NK {self.period_string}"
+            invoice_comment_prefix = f"NK {self.period_string[0:10]}"
             for invoice in (
                 Invoice.objects.filter(contract__id=contract_id)
                 .filter(invoice_type="Invoice")
@@ -279,24 +139,24 @@ class NkReportGenerator(ReportGenerator):
                 .filter(active=True)
                 .order_by("-date")
             ):
-                if invoice.comment.startswith(invoice_comment):
+                if invoice.comment.startswith(invoice_comment_prefix):
                     invoice_id = invoice.id
                     break
-            if not invoice_id:
-                self.log.append(
-                    f"Could not find corresponding invoice for contract {contract_id}!"
-                )
         if invoice_id or int(contract_id) < 0:
             total_building_costs = self.get_cost_sum()
             contract = self.get_contract_by_id(contract_id)
             self.create_bill(contract, total_building_costs, regenerate_invoice_id=invoice_id)
             self.update_report_output()
-        self.delete_temp_files()
-        self.log.append(f"Bill regenerated {contract_id}/{invoice_id}")
-        print("\n".join(self.log))
-        return "OK"
+            self.delete_temp_files()
+            self.log.append(f"Bill regenerated {contract_id}/{invoice_id}")
+            # print("\n".join(self.log))
+            return "OK"
+        else:
+            self.log.append(f"Could not find corresponding invoice for contract {contract_id}!")
+            # print("\n".join(self.log))
+            return "ERROR"
 
-    def create_bills(self, regenerate_invoice_id: int | None = None):
+    def create_bills(self):
         total_building_costs = self.get_cost_sum()
         for contract in self.contracts:
             if (
@@ -364,12 +224,9 @@ class NkReportGenerator(ReportGenerator):
         print("TODO: Call NkOverviewGraph.create_plots(self)")
 
     def get_context(self):
-        billing_period = (
-            f"{self.period_start.strftime('%d.%m.%Y')} – {self.period_end.strftime('%d.%m.%Y')}"
-        )
         return {
-            "betreff": f"Nebenkostenabrechnung {billing_period}",
-            "billing_period": billing_period,
+            "betreff": f"Nebenkostenabrechnung {self.period_string}",
+            "billing_period": self.period_string,
             "billing_period_start": self.period_start.strftime("%Y-%m-%d"),
             "billing_period_end": self.period_end.strftime("%Y-%m-%d"),
             "s_chft": nformat(self.get_cost_sum()),  # sum of total costs
@@ -771,7 +628,7 @@ class NkReportGenerator(ReportGenerator):
 
     @property
     def period_string(self):
-        return "%s-%s" % (
+        return "%s – %s" % (
             self.period_start.strftime("%d.%m.%Y"),
             self.period_end.strftime("%d.%m.%Y"),
         )
@@ -865,7 +722,9 @@ class NkReportGenerator(ReportGenerator):
         # Dates
         self.dates = []
         for d in data.get("dates", []):
-            self.dates.append({"start": _parse_date(d.get("start")), "end": _parse_date(d.get("end"))})
+            self.dates.append(
+                {"start": _parse_date(d.get("start")), "end": _parse_date(d.get("end"))}
+            )
 
         # Update num_months_passed based on loaded dates
         self.num_months_passed = 0
@@ -997,19 +856,9 @@ class NkReportGenerator(ReportGenerator):
     def _normalize_previous_data(self, data):
         for contract in data.get("contracts", []):
             if contract.get("bill") and contract["bill"].get("rental_units_data"):
-                contract["bill"]["rental_units_data"] = self._dict_key_to_int(
+                contract["bill"]["rental_units_data"] = dict_keys_to_int(
                     contract["bill"]["rental_units_data"]
                 )
-
-    @staticmethod
-    def _dict_key_to_int(old: dict):
-        new = {}
-        for key, value in old.items():
-            try:
-                new[int(key)] = value
-            except ValueError:
-                new[key] = value
-        return new
 
     def _transform_previous_data(self, data, version):
         """Transform previous period data from older export versions.

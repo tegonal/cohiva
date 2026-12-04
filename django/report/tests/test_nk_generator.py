@@ -1,11 +1,14 @@
 import datetime
+import os
 
 from django.conf import settings
 from django.test import tag
 
 import report.tests.data as testdata
-from geno.models import Contract
+from geno.models import Contract, Invoice
+from report.nk.bill import NkBill
 from report.nk.generator import NkReportGenerator
+from report.tests.test_nk_bill import NKBillTest
 
 from .base import NkReportTestCase
 
@@ -507,7 +510,7 @@ class NKReportGeneratorTest(NkReportTestCase):
 
     def test_load_from_json_roundtrip(self):
         """Test that load_from_json restores state from to_json output."""
-        self.configure_test_report_empty()
+        self.configure_test_report_wb_reference()
         report = NkReportGenerator(self.report, True, output_root="/tmp/")
         report.load_rental_units()
         report.load_contracts()
@@ -599,3 +602,178 @@ class NKReportGeneratorTest(NkReportTestCase):
                 break
         else:
             self.fail("No non-virtual rental unit with assigned contracts found")
+
+    def test_exception_when_no_costs_defined(self):
+        """Test that generate() raises an exception if no costs are found."""
+        self.configure_test_report_empty()
+        rg = NkReportGenerator(self.report, True, output_root="/tmp/")
+
+        with self.assertRaises(ValueError):
+            self.generate_with_mock_output(rg)
+
+    def test_minimal_report_without_bill_generation(self):
+        """Test that bills are not generated if the option is not set."""
+        self.configure_test_report_minimal()
+        rg = NkReportGenerator(self.report, True, output_root="/tmp/")
+        self.assertFalse(rg.create_bill_documents)
+
+        mocks = self.generate_with_mock_output(rg)
+        self.assertFalse(mocks["create_qrbill"].called)
+
+    def test_regenerate_bill_fails_without_invoice(self):
+        """Test that regenerate_bill fails when there is no existing invoice (dry_run=True)."""
+        rg, mocks = self._contract_from_report(dry_run=True)
+
+        # No invoice should be created in dry run mode
+        self.assertEqual(Invoice.objects.count(), 0)
+        contract = rg.get_contract_by_id(self.contracts[0].id)
+
+        # Create a new generator and regenerate the bill
+        rg2 = NkReportGenerator(self.report, True, output_root="/tmp/")
+        assert contract.id is not None
+        mocks2 = self.generate_with_mock_output(rg2, regenerate_contract_id=contract.id)
+
+        # Verify regeneration failed
+        self.assertFalse(mocks2["create_qrbill"].called)
+        self.assertFalse(mocks2["create_final_pdf"].called)
+        self.assertEqual(mocks2["return_value"], "ERROR")
+        self.assertIn("Could not find corresponding invoice", rg2.log[-1])
+
+    def test_regenerate_bill_minimal(self):
+        """Test that regenerate_bill can regenerate a bill using loaded JSON data."""
+        self.assertEqual(Invoice.objects.count(), 0)
+        rg, mocks = self._contract_from_report(dry_run=False)
+        num_invoices = Invoice.objects.count()
+
+        # Make sure the test contract has an invoice created
+        self.assertEqual(
+            Invoice.objects.filter(contract=self.contracts[0])
+            .filter(invoice_category=NkBill.get_invoice_category())
+            .count(),
+            1,
+        )
+        contract = rg.get_contract_by_id(self.contracts[0].id)
+
+        # Create a new generator and regenerate the bill
+        rg2 = NkReportGenerator(self.report, False, output_root="/tmp/")
+        assert contract.id is not None
+        mocks2 = self.generate_with_mock_output(rg2, regenerate_contract_id=contract.id)
+
+        # Verify regeneration succeeded
+        self.assertTrue(mocks2["create_qrbill"].called)
+        self.assertTrue(mocks2["create_final_pdf"].called)
+        self.assertEqual(mocks2["return_value"], "OK")
+        self.assertIn("Bill regenerated", rg2.log[-1])
+
+        # Verify the output files have been updated
+        self.assertEqual(mocks2["add_output_files_to_report"].call_count, 1)
+        self.assertTrue(mocks2["add_output_files_to_report"].call_args.kwargs["update"])
+
+        # Verify that no new invoices were created during regeneration
+        self.assertEqual(Invoice.objects.count(), num_invoices)
+
+        # Compare the context of the regenerated bill with the original
+        self.assertEqual(mocks2["create_qrbill"].call_count, 1)
+        original_call = mocks["create_qrbill"].call_args_list[0]
+        # ref_number
+        self.assertEqual(mocks2["create_qrbill"].call_args.args[0], original_call.args[0])
+        # address
+        self.assertEqual(mocks2["create_qrbill"].call_args.args[1], original_call.args[1])
+        # context
+        # original_call.args[2]["bill_lines"][0]["total"] = "99.99"
+        self.assertEqual(mocks2["create_qrbill"].call_args.args[2], original_call.args[2])
+        # output_filename
+        self.assertEqual(mocks2["create_qrbill"].call_args.args[3], original_call.args[3])
+
+        # No akonto recommendation for minimal case here
+        self.assertEqual(mocks["create_akonto_recommendation"].call_count, 0)
+        self.assertEqual(mocks2["create_akonto_recommendation"].call_count, 0)
+
+        # Compare the context of the rental unit file generation
+        original_call = mocks["create_rental_unit_files"].call_args_list[0]
+        # ru
+        self.assertEqual(
+            mocks2["create_rental_unit_files"].call_args.args[1].id, original_call.args[1].id
+        )
+        # context
+        for key in original_call.args[0]:
+            if key not in ("section",):
+                self.assertEqual(
+                    mocks2["create_rental_unit_files"].call_args.args[0][key],
+                    original_call.args[0][key],
+                    f"Mismatch in {key}",
+                )
+
+    def test_regenerate_bill_wb_reference(self):
+        """Test that regenerate_bill can regenerate a bill using loaded JSON data."""
+        self.assertEqual(Invoice.objects.count(), 0)
+        rg, mocks = self._contract_from_report(
+            dry_run=False, wb_reference=True, akonto_payments=True
+        )
+        contract = rg.get_contract_by_id(self.contracts[0].id)
+
+        # Make sure the test contract has an invoice created
+        self.assertEqual(
+            Invoice.objects.filter(contract=self.contracts[0])
+            .filter(invoice_category=NkBill.get_invoice_category())
+            .count(),
+            1,
+        )
+
+        # Create a new generator and regenerate the bill
+        rg2 = NkReportGenerator(self.report, False, output_root="/tmp/")
+        assert contract.id is not None
+        mocks2 = self.generate_with_mock_output(rg2, regenerate_contract_id=contract.id)
+
+        # Verify that the akonto recommendation is created with the same context
+        self.assertGreaterEqual(mocks["create_akonto_recommendation"].call_count, 1)
+        self.assertEqual(mocks2["create_akonto_recommendation"].call_count, 1)
+        original_call = mocks["create_akonto_recommendation"].call_args_list[0]
+        self.assertEqual(
+            mocks2["create_akonto_recommendation"].call_args.args[0], original_call.args[0]
+        )
+
+        # Compare the context of the rental unit file generation
+        original_call = mocks["create_rental_unit_files"].call_args_list[0]
+        # ru
+        self.assertEqual(
+            mocks2["create_rental_unit_files"].call_args.args[1].id, original_call.args[1].id
+        )
+        # context
+        for key in original_call.args[0]:
+            if key not in ("section",):
+                self.assertEqual(
+                    mocks2["create_rental_unit_files"].call_args.args[0][key],
+                    original_call.args[0][key],
+                    f"Mismatch in {key}",
+                )
+
+    def _contract_from_report(
+        self, dry_run: bool = True, wb_reference: bool = False, akonto_payments: bool = False
+    ) -> tuple[NkReportGenerator, dict]:
+        """Helper to get a non-virtual contract from the minimal report."""
+        if wb_reference:
+            self.configure_test_report_wb_reference()
+        else:
+            self.configure_test_report_minimal()
+        rg = NkReportGenerator(self.report, dry_run, output_root="/tmp/")
+        rg.create_bill_documents = True
+
+        if akonto_payments:
+            # Create an akonto payment so that an akonto recommendation is generated
+            for contract in self.contracts[0:2]:
+                NKBillTest._create_akonto_invoices(contract, rg.dates)
+
+        # Generate with mocked output to avoid actual PDF generation
+        mocks = self.generate_with_mock_output(rg)
+
+        # Verify generation succeeded
+        self.assertTrue(mocks["create_qrbill"].called)
+
+        # Move the data to the final location (which was skipped due to mocking)
+        os.rename(
+            f"/tmp/report/{self.report.id}/tmp/data.json",
+            f"/tmp/report/{self.report.id}/data.json",
+        )
+
+        return rg, mocks

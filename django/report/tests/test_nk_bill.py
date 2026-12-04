@@ -348,7 +348,7 @@ class NKBillTest(NkReportTestCase):
             if not contract.rental_units.filter(building=rg.building).count():
                 skip_count += 1
         self.assertEqual(mocks["create_final_pdf"].call_count, len(rg.contracts) - skip_count)
-        self.assertEqual(mocks["add_output_to_report"].call_count, 1)
+        self.assertEqual(mocks["add_output_files_to_report"].call_count, 1)
 
         # Check the context for the first contract (extended check)
         akonto = 12 * 100

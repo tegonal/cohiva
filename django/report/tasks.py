@@ -46,7 +46,7 @@ def regenerate_nk_output(output_type, report_id, item_id):
         report = Report.objects.get(pk=report_id)
         report_generator = NkReportGenerator(report, False, settings.SMEDIA_ROOT)
         if output_type == "contract_bill":
-            report_generator.regenerate_bill(report, item_id)
+            report_generator.regenerate_bill(item_id)
     except Exception:
         if settings.DEBUG:
             raise

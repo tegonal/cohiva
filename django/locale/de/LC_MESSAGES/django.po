@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cohiva 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-07-11 23:30+0200\n"
+"POT-Creation-Date: 2026-11-28 00:46+0100\n"
 "PO-Revision-Date: 2025-10-21 01:30+0200\n"
 "Last-Translator: Cohiva Development Team\n"
 "Language-Team: German\n"
@@ -21,70 +21,70 @@ msgstr ""
 msgid "Invalid AHV number"
 msgstr "Ungültige AHV Nummer"
 
-#: cohiva/settings_defaults.py:1070
+#: cohiva/settings_defaults.py:1082
 msgid "Stammdaten"
 msgstr "Stammdaten"
 
-#: cohiva/settings_defaults.py:1075
+#: cohiva/settings_defaults.py:1087
 msgid "Adressen/Personen"
 msgstr "Adressen/Personen"
 
-#: cohiva/settings_defaults.py:1082 cohiva/settings_defaults.py:1132
-#: cohiva/settings_defaults.py:1174 cohiva/settings_defaults.py:1212
-#: cohiva/settings_defaults.py:1249 cohiva/settings_defaults.py:1284
-#: cohiva/settings_defaults.py:1308
+#: cohiva/settings_defaults.py:1094 cohiva/settings_defaults.py:1144
+#: cohiva/settings_defaults.py:1183 cohiva/settings_defaults.py:1223
+#: cohiva/settings_defaults.py:1260 cohiva/settings_defaults.py:1295
+#: cohiva/settings_defaults.py:1319
 msgid "Erweitert"
 msgstr "Erweitert"
 
-#: cohiva/settings_defaults.py:1095
+#: cohiva/settings_defaults.py:1107
 msgid "Erweiterte Konfiguration"
 msgstr "Erweiterte Konfiguration"
 
-#: cohiva/settings_defaults.py:1102
+#: cohiva/settings_defaults.py:1114
 msgid "Mitglieder"
 msgstr "Mitglieder"
 
-#: cohiva/settings_defaults.py:1141
+#: cohiva/settings_defaults.py:1153
 msgid "Vermietung"
 msgstr "Vermietung"
 
-#: cohiva/settings_defaults.py:1188
+#: cohiva/settings_defaults.py:1199
 msgid "Gemeinschaft"
 msgstr "Gemeinschaft"
 
-#: cohiva/settings_defaults.py:1224
+#: cohiva/settings_defaults.py:1235
 msgid "Inkasso"
 msgstr "Inkasso"
 
-#: cohiva/settings_defaults.py:1259
+#: cohiva/settings_defaults.py:1270
 msgid "Finanzierung"
 msgstr "Finanzierung"
 
-#: cohiva/settings_defaults.py:1293
+#: cohiva/settings_defaults.py:1304
 msgid "Dokumente & Kommunikation"
 msgstr "Dokumente & Kommunikation"
 
-#: cohiva/settings_defaults.py:1322
+#: cohiva/settings_defaults.py:1332
 msgid "Einstellungen"
 msgstr ""
 
-#: cohiva/settings_defaults.py:1325
+#: cohiva/settings_defaults.py:1335
 msgid "Report-Konfiguration"
 msgstr ""
 
-#: cohiva/settings_defaults.py:1333
+#: cohiva/settings_defaults.py:1353
 msgid "Systemadministration"
 msgstr "Systemadministration"
 
-#: cohiva/settings_defaults.py:1394
+#: cohiva/settings_defaults.py:1426
 msgid "Dokumentation/Wiki"
 msgstr ""
 
-#: cohiva/settings_defaults.py:1399
+#: cohiva/settings_defaults.py:1431
 msgid "GitHub Issues"
 msgstr ""
 
-#: cohiva/settings_defaults.py:1404
+#: cohiva/settings_defaults.py:1436
 msgid "Cohiva Website"
 msgstr "Cohiva Website"
 
@@ -145,39 +145,48 @@ msgstr[1] ""
 msgid "Es wurden keine gültigen %(item_name_plural)s gefunden."
 msgstr ""
 
-#: geno/admin.py:379
+#: geno/admin.py:394
 msgid "Aktionen"
 msgstr ""
 
-#: geno/admin.py:558
+#: geno/admin.py:442
+#, python-brace-format
+msgid "Objects with the name '{names}' cannot be deleted."
+msgstr "Objekte mit dem Namen '{names}' können nicht gelöscht werden."
+
+#: geno/admin.py:462
+msgid "You are not allowed to change the name of this instance."
+msgstr "Sie dürfen den Namen dieses Objekts nicht ändern."
+
+#: geno/admin.py:618
 msgid "Weitere Aktionen"
 msgstr "Weitere Aktionen"
 
-#: geno/admin.py:426 geno/admin.py:896
+#: geno/admin.py:647
 msgid "Export"
 msgstr "Export"
 
-#: geno/admin.py:435
+#: geno/admin.py:656
 msgid "Export ADIT"
 msgstr "Export ADIT"
 
-#: geno/admin.py:1050
+#: geno/admin.py:1119
 msgid "Current extract"
 msgstr "Auszug aktuell"
 
-#: geno/admin.py:1059
+#: geno/admin.py:1128
 msgid "Extract as of end of prior year"
 msgstr "Auszug per Ende Vorjahr"
 
-#: geno/admin.py:1650
+#: geno/admin.py:1901
 msgid "Untervertrag hinzufügen"
 msgstr "Untervertrag hinzufügen"
 
-#: geno/admin.py:1675
+#: geno/admin.py:1926
 msgid "Report Pflichtanteile/Belegung"
 msgstr "Report Pflichtanteile/Belegung"
 
-#: geno/admin.py:1852
+#: geno/admin.py:2260
 msgid "Mietobjektspiegel"
 msgstr ""
 
@@ -608,40 +617,39 @@ msgstr ""
 msgid "Übersicht per Stichtag"
 msgstr ""
 
-#: geno/models.py:817
+#: geno/models.py:910
 msgid "Membership durations cannot overlap"
 msgstr "Die Laufzeiten der Mitgliedschaften dürfen sich nicht überschneiden"
 
-#: geno/models.py:1128
+#: geno/models.py:1151
 msgid "Related building/contracts"
 msgstr "Verknüpfte Liegenschaften/Verträge"
 
-#: geno/models.py:1180
+#: geno/models.py:1203
 msgid "Contract and building can not both be selected."
-#: geno/models.py:1862
-msgid "Address/Person"
-msgstr "Adresse/Person"
+msgstr ""
+"Es können nicht Vertrag und Liegenschaft gleichzeitig ausgewählt werden."
 
-#: geno/models.py:1863
-msgid "Contract"
-msgstr "Vertrag"
-
-#: geno/models.py:1098
-msgid "Contract and building may not both be selected."
-msgstr "Vertrag und Liegenschaft dürfen nicht beide ausgewählt sein."
-
-#: geno/models.py:1185
+#: geno/models.py:1208
 msgid "At least one of payment date or effective from date must be provided."
 msgstr ""
 "Mindestens eines von Zahlungsdatum oder Wirksam ab muss angegeben werden."
 
-#: geno/models.py:1190
+#: geno/models.py:1213
 msgid "Repayment date cannot be before payment date."
 msgstr "Rückzahlungsdatum darf nicht vor dem Zahlungsdatum liegen."
 
-#: geno/models.py:1195
+#: geno/models.py:1218
 msgid "Effective until date cannot be before effective from date."
 msgstr "Wirksam bis darf nicht vor dem Wirksam ab liegen."
+
+#: geno/models.py:2429
+msgid "Address/Person"
+msgstr "Adresse/Person"
+
+#: geno/models.py:2430
+msgid "Contract"
+msgstr "Vertrag"
 
 #: geno/tables.py:110
 #, python-format
@@ -717,10 +725,6 @@ msgstr ""
 #: geno/tables.py:194
 msgid "Keine Rechnungen gefunden."
 msgstr ""
-
-#: geno/templates/admin/change_list_results.html:36
-msgid "Expand row"
-msgstr "Zeile ausklappen"
 
 #: geno/templates/admin/geno/change_form.html:8
 msgid "Audit Log"
@@ -1291,23 +1295,23 @@ msgstr ""
 msgid "Schritt 3 - Aktionen ausführen"
 msgstr ""
 
-#: geno/views.py:3720
+#: geno/views.py:3724
 msgid "Die ersten 3 Nächte sind gemäss Reglement Jokerzimmer kostenlos."
 msgstr ""
 
-#: geno/views.py:3724
+#: geno/views.py:3728
 msgid "X Nächte à Fr. 22.00, Gästezimmer 003"
 msgstr ""
 
-#: geno/views.py:3729
+#: geno/views.py:3733
 msgid "X Nächte à Fr. 17.00, Gästezimmer 410"
 msgstr ""
 
-#: geno/views.py:3734
+#: geno/views.py:3738
 msgid "X Nächte à Fr. 17.00, Gästezimmer 509"
 msgstr ""
 
-#: geno/views.py:3742
+#: geno/views.py:3746
 msgid ""
 "Vielen Dank für die Beitrittserklärung. Die Mitgliedschaft in der "
 "Genossenschaft ist verbunden mit dem Zeichnen von Anteilscheinen und einer "
@@ -1315,11 +1319,11 @@ msgid ""
 "Zahlungseingang folgt dann die Bestätigung der Mitgliedschaft."
 msgstr ""
 
-#: geno/views.py:3749
+#: geno/views.py:3753
 msgid "Beitrittsgebühr Genossenschaft"
 msgstr ""
 
-#: geno/views.py:3754
+#: geno/views.py:3758
 msgid "Zeichnung von 1 Anteilschein der Genossenschaft"
 msgstr ""
 
@@ -1709,8 +1713,8 @@ msgstr ""
 "Wenn aktiviert, muss nur eine der obigen Einstellungen übereinstimmen. Wenn "
 "deaktiviert, müssen beide übereinstimmen."
 
-#: portal/models.py:210 report/models.py:227 report/models.py:330
-#: report/models.py:375 report/models.py:414
+#: portal/models.py:210 report/models.py:232 report/models.py:338
+#: report/models.py:392 report/models.py:431
 msgid "Order"
 msgstr "Reihenfolge"
 
@@ -1757,21 +1761,34 @@ msgstr ""
 "registriert bist und ein neuer Benutzer zum ersten Mal darauf zugegriffen "
 "hat: {user_info}."
 
-#: report/models.py:228 report/models.py:331
+#: report/models.py:233 report/models.py:339
 msgid "Order of the item in the report."
 msgstr "Reihenfolge der Report-Elemente."
 
-#: report/models.py:376 report/models.py:415
+#: report/models.py:393 report/models.py:432
 msgid "Order of the field."
 msgstr "Reihenfolge der Felder."
 
-#: report/nk/cost/base.py:241
+#: report/nk/bill.py:60
+msgid "No bill template provided. Please configure a bill template first."
+msgstr "Keine Rechnungsvorlage angegeben. Bitte konfigurieren Sie zuerst eine Rechnungsvorlage."
+
+#: report/nk/bill.py:206
+msgid "No bill template set."
+msgstr "Keine Rechnungsvorlage konfiguriert."
+
+#: report/nk/bill.py:620
+#, python-brace-format
+msgid "No invoice category with reference id {reference_id} ({name}) found."
+msgstr "Kein Rechnungstyp mit Referenz-ID {reference_id} ({name}) gefunden."
+
+#: report/nk/cost/base.py:257
 #, python-brace-format
 msgid "Unknown monthly weights '{key}' for cost '{cost_name}'"
 msgstr ""
 "Unbekannter monatlicher Gewichtungsschlüssel '{key}' für Kosten '{cost_name}'"
 
-#: report/nk/cost/base.py:251
+#: report/nk/cost/base.py:267
 #, python-brace-format
 msgid "Monthly weight for month '{month}' not found for '{key}'"
 msgstr "Monatliche Gewichtung für Monat '{month}' nicht gefunden für '{key}'"
@@ -1781,18 +1798,18 @@ msgstr "Monatliche Gewichtung für Monat '{month}' nicht gefunden für '{key}'"
 msgid "No total costs found for {cost_name}"
 msgstr "Kein Total der Kosten gefunden für {cost_name}"
 
-#: report/nk/cost/vewa.py:261 report/nk/cost/vewa.py:372
-#: report/nk/cost/vewa.py:454
+#: report/nk/cost/vewa.py:270 report/nk/cost/vewa.py:381
+#: report/nk/cost/vewa.py:477
 #, python-brace-format
 msgid "Invalid VEWA category: {category}"
 msgstr "Ungültige VEWA-Kategorie: {category}"
 
-#: report/nk/cost/vewa.py:448
+#: report/nk/cost/vewa.py:471
 #, python-brace-format
 msgid "The base cost factor is not in the range 0.0 - 1.0: {factor}"
 msgstr "Der Basis-Kostenfaktor ist nicht im Bereich 0.0 - 1.0: {factor}"
 
-#: report/nk/cost/zev.py:372
+#: report/nk/cost/zev.py:394
 #, python-brace-format
 msgid "Unknown rate for correction: {tarif}"
 msgstr "Unbekannter Terif für die Korrektur: {tarif}"

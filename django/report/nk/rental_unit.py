@@ -183,11 +183,15 @@ class NkRentalUnit:
                     section = s
                     break
 
+        building_id = data.get("building", {}).get("id")
+        building = Building.objects.filter(id=building_id).first() if building_id else None
+
         obj = cls(
             id=data["id"],
             name=data["name"],
             label=data.get("label"),
             section=section,
+            building=building,
             area=data.get("area", 0.0),
             volume=data.get("volume", 0.0),
             min_occupancy=data.get("min_occupancy", 0),
@@ -205,4 +209,6 @@ class NkRentalUnit:
         obj.assigned_contract_per_month = {
             int(k): v for k, v in data.get("assigned_contract_per_month", {}).items()
         }
+        if obj.section:
+            obj.section.assign_rental_unit(obj)
         return obj

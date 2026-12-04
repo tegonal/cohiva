@@ -80,7 +80,7 @@ class NkContract:
     ) -> float:
         ## NOTE: This implementation is not very robust. It should be improved once the Invoice
         #        and InvoiceCategory models have been refactored. See COHIV-372 and COHIV-207.
-        from report.nk import NkBill
+        from report.nk.bill import NkBill
 
         try:
             invoice_category_nk_ausserordentlich = NkBill.get_invoice_category(
@@ -278,6 +278,9 @@ class NkContract:
                 return datetime.date.fromisoformat(value)
             return None
 
+        contract_id = data.get("geno_contract_id")
+        geno_contract = Contract.objects.filter(id=contract_id).first() if contract_id else None
+
         obj = object.__new__(cls)
         obj.id = data.get("id")
         obj.date_start = _parse_date(data.get("date_start"))
@@ -292,7 +295,7 @@ class NkContract:
             int(k): v for k, v in data.get("akonto_nominal_per_rental_unit", {}).items()
         }
         obj.rental_units = []
-        obj.geno_contract = None
+        obj.geno_contract = geno_contract
         obj.account = None
         obj.bill = None
         obj.address = None

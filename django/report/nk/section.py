@@ -20,7 +20,8 @@ class NkSection:
 
     @classmethod
     def from_json(cls, data):
-        return cls(id=data["id"], name=data["name"], area=data.get("area", 0))
+        area = 0  # The area will be calculated later based on the rental units assigned to this section
+        return cls(id=data["id"], name=data["name"], area=area)
 
     def assign_rental_unit(self, rental_unit: "NkRentalUnit"):
         if rental_unit not in self._rental_units:
