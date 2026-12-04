@@ -93,3 +93,34 @@ DO NOT edit the output file `django/geno/static/css/cohiva_style.css` directly!
     @apply !text-font-default-light
   }
 }
+
+@layer utilities {
+  /* Tailwind utilities that are missing in Unfold's style.css
+   * The c- prefix is used to avoid conflicts/precedence issues with the Unfold style.css
+   */
+
+  /* For geno/templates/geno/components/django_tables2_unfold.html */
+  .c-hidden {
+    display: none;
+  }
+  .c-block {
+    display: block;
+  }
+  .c-flex {
+    display: flex;
+  }
+  @media (width >= 64rem) {
+    .lg\:c-table {
+      display: table;
+    }
+    .lg\:c-table-row-group {
+      display: table-row-group;
+    }
+    .lg\:c-table-row {
+      display: table-row;
+    }
+    .lg\:c-table-cell {
+      display: table-cell;
+    }
+  }
+}
