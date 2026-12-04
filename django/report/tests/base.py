@@ -450,6 +450,7 @@ class NkReportTestCase(ReportTestCase):
         return_value={"odt_file": "dummy.odt", "graph_files": []},
     )
     @patch("report.nk.bill.NkBill._create_final_pdf")
+    @patch("report.nk.generator.NkReportGenerator.delete_temp_files")
     @patch("report.nk.generator.NkReportGenerator.add_output_files_to_report")
     @patch("report.nk.bill.NkBill._create_akonto_recommendation")
     def generate_with_mock_output(
@@ -457,6 +458,7 @@ class NkReportTestCase(ReportTestCase):
         report_generator: NkReportGenerator,
         mock_create_akonto_recommendation,
         mock_add_output_files_to_report,
+        mock_delete_temp_files,
         mock_create_final_pdf,
         mock_create_rental_unit_files,
         mock_render_qrbill,

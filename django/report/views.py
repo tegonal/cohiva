@@ -198,9 +198,7 @@ def regenerate_output(request, report_id, output_id):
 
     regen_type = regeneration_data.get("type")
     if regen_type == "nk_bills" and "contract_id" in regeneration_data:
-        res = regenerate_nk_output.delay(
-            "contract_bill", output.report.id, regeneration_data["contract_id"]
-        )
+        res = regenerate_nk_output.delay("contract_bill", output.report.id, regeneration_data)
     else:
         messages.error(
             request,

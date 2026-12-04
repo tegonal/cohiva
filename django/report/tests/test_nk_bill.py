@@ -653,17 +653,17 @@ class NKBillTest(NkReportTestCase):
             },
         }
         ru = NkRentalUnit.from_rental_unit(self.rentalunits[0], rg)
-        with patch("report.nk.bill.fill_template_pod") as mock_fill_template_pod:
+        with patch("report.nk.bill.fill_pod_template") as mock_fill_pod_template:
             with patch("report.nk.bill.shutil.move"):
                 bill._create_rental_unit_files(context, ru)
-                (_, ctx) = mock_fill_template_pod.call_args_list[0].args
+                (_, ctx) = mock_fill_pod_template.call_args_list[0].args
                 self.assertIn("has_graph", ctx)
                 self.assertTrue(ctx["has_graph"])
 
                 # Disable graph creation
                 bill.create_energy_graphs = False
                 bill._create_rental_unit_files(context, ru)
-                (_, ctx) = mock_fill_template_pod.call_args_list[1].args
+                (_, ctx) = mock_fill_pod_template.call_args_list[1].args
                 self.assertIn("has_graph", ctx)
                 self.assertFalse(ctx["has_graph"])
 

@@ -12,7 +12,7 @@ from cohiva.utils.pdf import PdfGenerator
 from finance.accounting import Account, AccountingBook, AccountingManager, AccountKey
 from geno.billing import add_invoice, create_qrbill, get_reference_nr, render_qrbill
 from geno.models import InvoiceCategory
-from geno.utils import fill_template_pod, nformat, odt2pdf
+from geno.utils import fill_pod_template, nformat, odt2pdf
 from report.nk.contract import NkContract
 from report.nk.cost import NkCost
 from report.nk.cost.vewa import NkCostVEWACategories
@@ -210,10 +210,10 @@ class NkBill:
         graph_files = self._create_rental_unit_graphs(context, ru)
         context["has_graph"] = bool(graph_files)
 
-        tmp_filename = fill_template_pod(self.odt_bill_template, context, output_format="odt")
+        tmp_filename = fill_pod_template(self.odt_bill_template, context, output_format="odt")
         odt_file = "%s/bills/parts/%s_object_%s.odt" % (self.output_dir, self.contract, ru.id)
         ## Rename only works if on same device:
-        # Either change fill_template_pod to use the final file, or use shutil.move (NOT os.rename)
+        # Either change fill_pod_template to use the final file, or use shutil.move (NOT os.rename)
         shutil.move(tmp_filename, odt_file)
         # nk.log.append("Created %s" % filename)
 
@@ -395,12 +395,12 @@ class NkBill:
 
     def _create_akonto_recommendation(self, input_context):
         context = input_context.copy()
-        tmp_filename = fill_template_pod(
+        tmp_filename = fill_pod_template(
             self.odt_akonto_recommendation_template, context, output_format="odt"
         )
         filename = "%s/bills/parts/%s_EmpfehlungAkonto.odt" % (self.output_dir, self.contract)
         ## Rename only works if on same device:
-        # Either change fill_template_pod to use the final file, or use shutil.move (NOT os.rename)
+        # Either change fill_pod_template to use the final file, or use shutil.move (NOT os.rename)
         shutil.move(tmp_filename, filename)
         self.akonto_recommendation_pdf_filename = odt2pdf(filename)
         self.akonto_recommendation_qr_filename = self._get_akonto_qrbill(context)

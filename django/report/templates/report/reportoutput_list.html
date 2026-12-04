@@ -20,16 +20,22 @@
             <h3 class="text-sm font-semibold text-font-default-light dark:text-font-default-dark">{{ output.group }}</h3>
         {% endifchanged %}
         <div class="border border-base-200 dark:border-base-800 rounded-default p-3">
-          <div class="text-sm font-medium text-font-important-light dark:text-font-important-dark mb-2">{{ output.name }}</div>
+          {% if output.name != output.value %}
+            <div class="text-sm font-medium text-font-important-light dark:text-font-important-dark mb-2">{{ output.name }}</div>
+          {% endif %}
           {% if output.output_type == "text" %}
             <div class="bg-base-50 dark:bg-base-900/60 border border-base-200 dark:border-base-800 rounded-default px-3 py-2 text-sm text-font-default-light dark:text-font-default-dark whitespace-pre-wrap break-words max-h-52 overflow-auto">
               {{ output.value|linebreaks }}
             </div>
           {% else %}
-            <div class="flex items-center gap-3 text-sm">
+            <div class="flex items-center gap-3 text-sm flex-col lg:flex-row w-auto">
+              <div class="flex-col lg:flex-row w-auto mr-auto">
               <a class="text-primary-600 hover:underline dark:text-primary-400" href="download/{{ output.id }}/">{{ output.value }}</a>
+              </div>
               {% if output.regeneration_json %}
+                <div class="block border border-base-200 bg-white cursor-pointer font-medium px-3 py-2 rounded-default text-font-default-light w-full lg:w-auto text-center dark:bg-base-900 dark:text-font-default-dark dark:border-base-800 hover:bg-base-50 dark:hover:bg-base-800">
                 <a class="text-sm text-gray-600 hover:underline dark:text-gray-300" href="regenerate/{{ output.id }}/">{% trans "Datei neu generieren" %}</a>
+                </div>
               {% endif %}
             </div>
           {% endif %}

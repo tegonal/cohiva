@@ -208,6 +208,8 @@ def migrate_nk_report(apps, report_config, report_obj):
     # Base settings of the report
     item = _add_report_item(apps, report_config, report_obj, "Grundkonfiguration", "BaseSettings")
     _add_input(apps, report_obj, item, "Startjahr", "__Startjahr")
+    _add_input(apps, report_obj, item, "Startmonat", "7")
+    _add_input(apps, report_obj, item, "Anzahl Monate", "12")
     _add_input(
         apps, report_obj, item, "Ausgabe:LimitiereVertragsIDs", "__Ausgabe:LimitiereVertragsIDs"
     )
@@ -215,6 +217,7 @@ def migrate_nk_report(apps, report_config, report_obj):
     _add_input(apps, report_obj, item, "Vorperiode:Datei", "__Vorperiode:Datei")
     _add_input(apps, report_obj, item, "Ausgabe:QR-Rechnungen", "__Ausgabe:QR-Rechnungen")
     _add_input(apps, report_obj, item, "Ausgabe:Plots", "__Ausgabe:Plots")
+    _add_input(apps, report_obj, item, "Ausgabe:Energieverbrauch", "True")
     _add_input(apps, report_obj, item, "Vorlage:Abrechnung", "__Vorlage:Abrechnung")
     _add_input(apps, report_obj, item, "Vorlage:EmpfehlungAkonto", "__Vorlage:EmpfehlungAkonto")
 
@@ -498,7 +501,7 @@ def populate_data_reverse(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("geno", "0033_monthlyweights_rentalunitsectionweights_and_more"),
+        ("geno", "0036_monthlyweights_rentalunitsectionweights_and_more"),
         ("report", "0003_convert_uuids_from_char"),
     ]
 

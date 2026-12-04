@@ -462,7 +462,7 @@ class Migration(migrations.Migration):
             model_name="invoicecategory",
             name="linked_object_type",
             field=models.CharField(
-                choices=[("Address", "Address/Person"), ("Contract", "Contract")],
+                choices=[("Address", "Adresse/Person"), ("Contract", "Vertrag")],
                 default="Address",
                 max_length=50,
                 verbose_name="Rechnung verknüpft mit",

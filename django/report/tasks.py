@@ -40,12 +40,12 @@ def generate_nk_report(report_id, dry_run=True):
 
 
 @shared_task
-def regenerate_nk_output(output_type, report_id, item_id):
+def regenerate_nk_output(output_type: str, report_id: int, regeneration_data: dict):
     try:
         report = Report.objects.get(pk=report_id)
         report_generator = NkReportGenerator(report, False, settings.SMEDIA_ROOT)
         if output_type == "contract_bill":
-            report_generator.regenerate_bill(item_id)
+            report_generator.regenerate_bill(regeneration_data)
     except Exception:
         if settings.DEBUG:
             raise

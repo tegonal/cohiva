@@ -123,13 +123,24 @@ class NkReportGenerator(ReportGenerator):
             self.create_bills()
         self.finalize_output()
 
-    def regenerate_bill(self, contract_id: int | str):
+    def regenerate_bill(self, regeneration_data: dict[str, str | int | None]):
         self.load_previous_data()
         self.load_saved_data()
 
-        invoice_id = None
-        if int(contract_id) >= 0:
-            ## Find invoice id
+        contract_id = regeneration_data.get("contract_id")
+        if contract_id is None:
+            self.log.append("Fehler: Vertrags-ID fehlt!")
+            self._update_regeneration_log("n/a", "n/a")
+            return "ERROR"
+        contract_id = int(contract_id)
+
+        invoice_id = regeneration_data.get("invoice_id")
+        if invoice_id is not None:
+            invoice_id = int(invoice_id)
+        elif contract_id >= 0:
+            self.log.append(
+                "Keine Rechnungs-ID gefunden, versuche die passende Rechnung zu erraten."
+            )
             invoice_category = NkBill.get_invoice_category()
             invoice_comment_prefix = f"NK {self.period_string[0:10]}"
             for invoice in (
@@ -142,19 +153,48 @@ class NkReportGenerator(ReportGenerator):
                 if invoice.comment.startswith(invoice_comment_prefix):
                     invoice_id = invoice.id
                     break
+
         if invoice_id or int(contract_id) < 0:
             total_building_costs = self.get_cost_sum()
             contract = self.get_contract_by_id(contract_id)
             self.create_bill(contract, total_building_costs, regenerate_invoice_id=invoice_id)
             self.update_report_output()
-            self.delete_temp_files()
             self.log.append(f"Bill regenerated {contract_id}/{invoice_id}")
-            # print("\n".join(self.log))
+            self._update_regeneration_log(contract_id, str(invoice_id))
+            self.delete_temp_files()
             return "OK"
         else:
             self.log.append(f"Could not find corresponding invoice for contract {contract_id}!")
-            # print("\n".join(self.log))
+            self._update_regeneration_log(contract_id, "n/a")
+            self.delete_temp_files()
             return "ERROR"
+
+    def _update_regeneration_log(
+        self, contract_id: int | str, invoice_id: int | str, error: bool = False
+    ):
+        if error:
+            log = "*** !!! FEHLER beim neu Erzeugen der NK-Abrechnung"
+        else:
+            log = "*** Neue NK-Abrechnung erzeugt"
+        log += f" für Vertrag {contract_id} (Rechn. {invoice_id}) ***\n"
+        log += "\n".join(self.log)
+        try:
+            regeneration_log = ReportOutput.objects.get(
+                name="Regenerations-Log",
+                group=self.get_group_name("Rohdaten"),
+                report=self.report,
+                output_type="text",
+            )
+            regeneration_log.value += f"\n\n{log}"
+        except ReportOutput.DoesNotExist:
+            regeneration_log = ReportOutput(
+                name="Regenerations-Log",
+                group=self.get_group_name("Rohdaten"),
+                report=self.report,
+                output_type="text",
+                value=log,
+            )
+        regeneration_log.save()
 
     def create_bills(self):
         total_building_costs = self.get_cost_sum()
@@ -194,7 +234,7 @@ class NkReportGenerator(ReportGenerator):
                 f"bills/{filename}",
                 filename,
                 "Abrechnungen",
-                regeneration_data=bill.get_regeneration_data(),
+                regeneration_data_cb=bill.get_regeneration_data,
             )
         )
         try:
@@ -207,9 +247,7 @@ class NkReportGenerator(ReportGenerator):
                 period_name=self.period_name,
                 create_energy_graphs=bool(self.settings.get("Ausgabe:Energieverbrauch", True)),
             )
-            self.log.append(
-                "Did accounting on server and got QR-Bill: %s" % bill.output_pdf_filename
-            )
+            self.log.append("NK-Abrechnung erzeugt: %s" % bill.output_pdf_filename)
             contract.bill = bill
         except Exception as e:
             self.log.append(
@@ -248,11 +286,12 @@ class NkReportGenerator(ReportGenerator):
         return ret
 
     def finalize_output(self):
+        """Write output to the final destination (database and files) and clean up."""
         if self.save_json_data:
             self.export_json_data()
         self.text_output("Log", "Rohdaten", "\n".join(self.log))
         self.add_output_to_report()
-        # self.delete_temp_files()
+        self.delete_temp_files()
 
     def get_status_message(self):
         warnings = self.get_warnings()
@@ -268,6 +307,7 @@ class NkReportGenerator(ReportGenerator):
             RentalUnit.objects.filter(active=True)
             .filter(building__in=building_ids)
             .order_by("name")
+            .distinct()
         )
         buildings_check = units.order_by("building").values_list("building", flat=True).distinct()
         if buildings_check.count() != 1:
@@ -342,6 +382,7 @@ class NkReportGenerator(ReportGenerator):
             .filter(main_contract=None)
             .filter(date_overlap | billing_date_overlap)
             .filter(rental_units__building=self.building)
+            .distinct()
         )
         for contract in contracts:
             try:
@@ -505,7 +546,7 @@ class NkReportGenerator(ReportGenerator):
         else:
             self._output_text[name]["lines"].append(text)
 
-    def register_output_filename(self, filename, name, group, regeneration_data=None):
+    def register_output_filename(self, filename, name, group, regeneration_data_cb=None):
         temp_out_file = f"{self.output_dir}/{filename}"
         if any(f.get("temp_file") == temp_out_file for f in self._output_files):
             raise KeyError(
@@ -516,7 +557,7 @@ class NkReportGenerator(ReportGenerator):
                 "temp_file": temp_out_file,
                 "name": name,
                 "group": group,
-                "regeneration_data": regeneration_data,
+                "regeneration_data_cb": regeneration_data_cb,
             }
         )
         return temp_out_file
@@ -563,8 +604,8 @@ class NkReportGenerator(ReportGenerator):
                     output_type=ext,
                 )
             output.value = filename
-            if outfile["regeneration_data"]:
-                output.regeneration_json = json.dumps(outfile["regeneration_data"])
+            if outfile["regeneration_data_cb"]:
+                output.regeneration_json = json.dumps(outfile["regeneration_data_cb"]())
             output.save()
 
     def add_output_texts_to_report(self):
@@ -647,7 +688,7 @@ class NkReportGenerator(ReportGenerator):
 
     def get_rental_unit_by_id(self, ru_id):
         for unit in self.rental_units:
-            if unit.id == ru_id:
+            if unit.id == int(ru_id):
                 return unit
         raise ValueError(f"Rental unit with id {ru_id} not found")
 
@@ -676,6 +717,13 @@ class NkReportGenerator(ReportGenerator):
         return None
 
     def to_json(self):
+        # Validate that all rental units and contracts have unique IDs
+        rental_unit_ids = [ru.id for ru in self.rental_units]
+        if len(rental_unit_ids) != len(set(rental_unit_ids)):
+            raise ValueError("Duplicate rental unit IDs found in generator state.")
+        contract_ids = [contract.id for contract in self.contracts]
+        if len(contract_ids) != len(set(contract_ids)):
+            raise ValueError("Duplicate contract IDs found in generator state.")
         return {
             "version": self.EXPORT_VERSION,
             "created_at": timezone.localtime(timezone.now()).isoformat(),
@@ -740,7 +788,14 @@ class NkReportGenerator(ReportGenerator):
         # Rental units (Pass 1: create objects, resolve sections)
         self.rental_units = []
         for ru_data in data.get("rental_units", []):
-            self.rental_units.append(NkRentalUnit.from_json(ru_data, sections=self.sections))
+            ru = NkRentalUnit.from_json(ru_data, sections=self.sections)
+            try:
+                existing = self.get_rental_unit_by_id(ru.id)
+            except ValueError:
+                existing = None
+            if existing:
+                raise ValueError(f"Duplicate rental unit ID {ru.id} in JSON data")
+            self.rental_units.append(ru)
 
         # Costs
         self.costs = []
@@ -750,7 +805,14 @@ class NkReportGenerator(ReportGenerator):
         # Contracts (Pass 1: create objects)
         self.contracts = []
         for contract_data in data.get("contracts", []):
-            self.contracts.append(NkContract.from_json(contract_data))
+            contract = NkContract.from_json(contract_data)
+            try:
+                existing = self.get_contract_by_id(contract.id)
+            except ValueError:
+                existing = None
+            if existing:
+                raise ValueError(f"Duplicate contract ID {contract.id} in JSON data")
+            self.contracts.append(contract)
 
         # Building
         building_data = data.get("building")

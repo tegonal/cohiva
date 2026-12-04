@@ -282,7 +282,7 @@ class NkContract:
         geno_contract = Contract.objects.filter(id=contract_id).first() if contract_id else None
 
         obj = object.__new__(cls)
-        obj.id = data.get("id")
+        obj.id = int(data.get("id"))
         obj.date_start = _parse_date(data.get("date_start"))
         obj.date_end = _parse_date(data.get("date_end"))
         obj.billing_period_start = _parse_date(data.get("billing_period_start"))

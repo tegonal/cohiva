@@ -187,7 +187,7 @@ class NkRentalUnit:
         building = Building.objects.filter(id=building_id).first() if building_id else None
 
         obj = cls(
-            id=data["id"],
+            id=int(data["id"]),
             name=data["name"],
             label=data.get("label"),
             section=section,
