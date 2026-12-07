@@ -7,7 +7,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.0
+#                                         Version: v5.3.1
 #######  Description  #############
 #
 # Defines the parameters for the a custom release function which is based on releaseFilesTemplate but wants to
@@ -21,10 +21,14 @@
 }
 
 local -a releaseFiles_sameAsFilesTemplateWithSomeExceptions=()
-local -ra releaseFiles_hideFromUser=(
-	findForSigning
-	"${release_hideFromUser[@]}"
-)
+local -a releaseFiles_hideFromUser=(findForSigning)
+for file in "${release_hideFromUser[@]}"; do
+	# releaseFilesTemplateParams already excludes releaseHook because it defines an own hook, hence we exclude it
+	# here otherwise the arrDropTuplesByKey would fail
+	if [[ "$file" != "releaseHook" ]]; then
+		releaseFiles_hideFromUser+=("$file")
+	fi
+done
 arrDropTuplesByKey releaseFilesTemplateParams 3 releaseFiles_sameAsFilesTemplateWithSomeExceptions \
 	"${releaseFiles_hideFromUser[@]}"
 local -ra releaseFiles_sameAsFilesTemplateWithSomeExceptions

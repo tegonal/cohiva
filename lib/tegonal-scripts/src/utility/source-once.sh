@@ -7,7 +7,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.0
+#                                         Version: v5.3.1
 #######  Description  #############
 #
 #  Utility functions to source files but only if a certain guard is not defined. Sourcing happens inside the functions
@@ -22,7 +22,7 @@
 #    dir_of_tegonal_scripts="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null && pwd 2>/dev/null)/../lib/tegonal-scripts/src"
 #    source "$dir_of_tegonal_scripts/setup_tegonal_scripts.sh" "$dir_of_tegonal_scripts"
 #
-#    source "$dir_of_tegonal_scripts/utility/source-once.sh"
+#    sourceOnce "$dir_of_tegonal_scripts/utility/source-once.sh"
 #
 #    sourceOnce "foo.sh"           # creates a variable named sourceOnceGuard_foo__sh which acts as guard and sources foo.sh
 #    sourceOnce "foo.sh"           # will source nothing as sourceOnceGuard_foo__sh is already defined

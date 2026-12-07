@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.0
+#                                         Version: v5.3.1
 #######  Description  #############
 #
 #  Prepare the next dev cycle for files based on conventions:
@@ -60,7 +60,7 @@
 set -euo pipefail
 shopt -s inherit_errexit || { echo >&2 "please update to bash 5, see errors above" && exit 1; }
 unset CDPATH
-export TEGONAL_SCRIPTS_VERSION='v5.3.0'
+export TEGONAL_SCRIPTS_VERSION='v5.3.1'
 
 if ! [[ -v dir_of_tegonal_scripts ]]; then
 	dir_of_tegonal_scripts="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null && pwd 2>/dev/null)/.."
@@ -105,7 +105,7 @@ function prepareFilesNextDevCycleTemplate() {
 			-d "$projectsRootDir/src" || return $?
 
 		executeIfFunctionNameDefined "$prepare_files_next_dev_afterVersionUpdateHook" "$afterVersionUpdateHookParamPatternLong" \
-			"${afterVersionHookArgs[@]}"
+			"${afterVersionHookArgs[@]}" || return $?
 	}
 
 	prepareNextDevCycleTemplate \
