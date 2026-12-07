@@ -1,7 +1,5 @@
 #@ Version: 1.4.0
 tag	file	relativeTarget	tagFilter	hasPlaceholder	excludeFilesMatching	sha512
-v4.12.4	src/releasing/prepare-files-next-dev-cycle.sh	../lib/tegonal-scripts/src/releasing/prepare-files-next-dev-cycle.sh	.*	false	^$	061afe8533bbc9029144cd8732da4643e579da958535b96d314a5dfb6385d1946ba31588c98e8faa9124bd887323374b7ff477f31ab7841fb6c9460454d38bc3
-v4.12.4	src/releasing/release-files.sh	../lib/tegonal-scripts/src/releasing/release-files.sh	.*	false	^$	3c4560ee479f6d1c2e5415e06333e8c14028670ed23b66ade07a16c63aa3c6676b4d9bcd238f2a31f63240651b1d50cc5977618ca29f3608e4b9bad59cd756d6
 v5.3.0	src/utility	../lib/tegonal-scripts/src/utility	.*	false	^$	is_a_tracking_directory
 v5.3.0	src/utility/array-utils.sh	../lib/tegonal-scripts/src/utility/array-utils.sh	.*	false	^$	9762bae51efd15e220db028bd09a5c548b7fd48db579f9039c50f557ebf77336f4324c8d07d3111a81bdcef8daa3937e814283a1df283ae14e6083e1939a4a08
 v5.3.0	src/utility/ask.sh	../lib/tegonal-scripts/src/utility/ask.sh	.*	false	^$	7cb4adc9adc24266a16bb405f65a619d7b9d68381449b91491ddcfa5c0158b9de78b9ae0d5b73f66d26ab829dacbe561cd504075f4285d6f0915f428fc568b2e
