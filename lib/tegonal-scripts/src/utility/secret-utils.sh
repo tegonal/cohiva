@@ -5,7 +5,7 @@
 #  / __/ -_) _ `/ _ \/ _ \/ _ `/ /        It is licensed under Apache License 2.0
 #  \__/\__/\_, /\___/_//_/\_,_/_/         Please report bugs and contribute back your improvements
 #         /___/
-#                                         Version: v5.3.0
+#                                         Version: v5.3.1
 #
 #######  Description  #############
 #
@@ -20,7 +20,7 @@
 #    dir_of_tegonal_scripts="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null && pwd 2>/dev/null)/../lib/tegonal-scripts/src"
 #    source "$dir_of_tegonal_scripts/setup_tegonal_scripts.sh" "$dir_of_tegonal_scripts"
 #
-#    source "$dir_of_tegonal_scripts/utility/secret-utils.sh"
+#    sourceOnce "$dir_of_tegonal_scripts/utility/secret-utils.sh"
 #
 #    # stores the entered password into the variable `secret`
 #    promptForSecret "enter your password: " secret
@@ -105,7 +105,7 @@ function storeSecretViaSecretTool() {
 		exit 1
 	fi
 	if (($# == 4)); then
-		echo -n "$4" | secret-tool store --label="$3" "$1" "$2"
+		printf '%s' "$4" | secret-tool store --label="$3" "$1" "$2"
 	else
 		secret-tool store --label="$3" "$1" "$2"
 	fi

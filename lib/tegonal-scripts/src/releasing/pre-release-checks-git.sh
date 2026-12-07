@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.0
+#                                         Version: v5.3.1
 #######  Description  #############
 #
 # Checks that releasing a certain version (creating a corresponding git tag) makes sense: We check:
@@ -34,7 +34,7 @@
 set -euo pipefail
 shopt -s inherit_errexit || { echo >&2 "please update to bash 5, see errors above" && exit 1; }
 unset CDPATH
-export TEGONAL_SCRIPTS_VERSION='v5.3.0'
+export TEGONAL_SCRIPTS_VERSION='v5.3.1'
 
 if ! [[ -v dir_of_tegonal_scripts ]]; then
 	dir_of_tegonal_scripts="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null && pwd 2>/dev/null)/.."
@@ -91,6 +91,7 @@ function preReleaseCheckGit() {
 			git status || exit $?
 			if askYesOrNo "You have uncommitted changes (see above). Shall I execute \`git reset --hard %s\` for you (only do this if the changes are due to a previous release failure)?" "$resetBranch"; then
 				git reset --hard "$resetBranch" || die "git reset --hard %s failed, please reset manually or commit/stash before releasing" "$resetBranch"
+				exitIfGitHasChanges
 			else
 				exit 1
 			fi
@@ -133,7 +134,7 @@ function preReleaseCheckGit() {
 		logError "you are ahead of origin, please push first and check if CI succeeds before releasing. Following your additional changes:"
 		git -P log "origin/${branch}..$branch"
 		if askYesOrNo "Shall I git push for you?"; then
-			git push
+			git push || die "was not able to push your changes"
 			logInfo "please check if your push passes CI and re-execute the release command afterwards"
 		fi
 		return 1

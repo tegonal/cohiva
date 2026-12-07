@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.0
+#                                         Version: v5.3.1
 #######  Description  #############
 #
 #  function which searches for *.sh files within defined paths (directories or a single *.sh) and
@@ -21,7 +21,7 @@
 #    # Assumes tegonal's scripts were fetched with gt - adjust location accordingly
 #    dir_of_tegonal_scripts="$scriptsDir/../lib/tegonal-scripts/src"
 #    source "$dir_of_tegonal_scripts/setup_tegonal_scripts.sh" "$dir_of_tegonal_scripts"
-#    source "$dir_of_tegonal_scripts/qa/run-shellcheck.sh"
+#    sourceOnce "$dir_of_tegonal_scripts/qa/run-shellcheck.sh"
 #
 #    # shellcheck disable=SC2034   # is passed by name to runShellcheck
 #    declare -a dirs=(

@@ -7,7 +7,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.0
+#                                         Version: v5.3.1
 #######  Description  #############
 #
 #  Functions which help in doing cleanup in e.g. scripts/cleanup-on-push-to-main.sh
@@ -49,7 +49,7 @@ function removeUnusedSignatures() {
 		printStackTrace
 		exit 9
 	fi
-	local projectRootDir=$1
+	local projectRootDir=${1%/}
 	shift 1 || traceAndDie "could not shift by 1"
 
 	find "$projectRootDir" \

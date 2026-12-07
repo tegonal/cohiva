@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.0
+#                                         Version: v5.3.1
 #######  Description  #############
 #
 #  Releasing files based on conventions:
@@ -75,7 +75,7 @@
 set -euo pipefail
 shopt -s inherit_errexit || { echo >&2 "please update to bash 5, see errors above" && exit 1; }
 unset CDPATH
-export TEGONAL_SCRIPTS_VERSION='v5.3.0'
+export TEGONAL_SCRIPTS_VERSION='v5.3.1'
 
 if ! [[ -v dir_of_tegonal_scripts ]]; then
 	dir_of_tegonal_scripts="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null && pwd 2>/dev/null)/.."
@@ -107,7 +107,6 @@ function releaseFilesTemplate() {
 	local release_files_projectsRootDir="$projectsRootDir"
 	local release_files_afterVersionUpdateHook="$afterVersionUpdateHook"
 	local release_files_findForSigning="$findForSigning"
-	local release_files_branch="$branch"
 
 	function releaseFilesTemplate_afterVersionHook() {
 		source "$dir_of_tegonal_scripts/releasing/params/after-version-update-hook.params.source.sh" || traceAndDie "could not source after-version-update-hook.params.source.sh"
@@ -130,10 +129,7 @@ function releaseFilesTemplate() {
 	function releaseFilesTemplate_releaseHook() {
 		local -r gtDir="$release_files_projectsRootDir/.gt"
 		local -r gpgDir="$gtDir/gpg"
-		if ! rm -rf "$gpgDir"; then
-			logError "was not able to remove gpg directory %s\nPlease do this manually and re-run the release command" "$gpgDir"
-			git reset --hard "origin/$release_files_branch"
-		fi
+		rm -rf "$gpgDir" || die "was not able to remove gpg directory %s\nPlease do this manually and re-run the release command" "$gpgDir"
 		mkdir "$gpgDir"
 		chmod 700 "$gpgDir"
 
