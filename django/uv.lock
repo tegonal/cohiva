@@ -4,8 +4,8 @@ requires-python = ">=3.11.5, <3.14"
 resolution-markers = [
     "python_full_version >= '3.13' and platform_python_implementation == 'CPython'",
     "python_full_version == '3.12.*' and platform_python_implementation == 'CPython'",
-    "python_full_version < '3.12' and platform_python_implementation == 'CPython'",
     "python_full_version >= '3.12' and platform_python_implementation != 'CPython'",
+    "python_full_version < '3.12' and platform_python_implementation == 'CPython'",
     "python_full_version < '3.12' and platform_python_implementation != 'CPython'",
 ]
 
@@ -534,7 +534,6 @@ dependencies = [
     { name = "django-treebeard" },
     { name = "django-unfold" },
     { name = "djangorestframework" },
-    { name = "djlint" },
     { name = "draftjs-exporter" },
     { name = "easy-thumbnails" },
     { name = "editorconfig" },
@@ -580,7 +579,6 @@ dependencies = [
     { name = "propcache" },
     { name = "pycountry" },
     { name = "pycparser" },
-    { name = "pylint" },
     { name = "pyparsing" },
     { name = "pypdf" },
     { name = "python-dateutil" },
@@ -596,7 +594,6 @@ dependencies = [
     { name = "requests" },
     { name = "requests-oauthlib" },
     { name = "rocketchat-api" },
-    { name = "ruff" },
     { name = "sepa" },
     { name = "six" },
     { name = "soupsieve" },
@@ -708,7 +705,6 @@ requires-dist = [
     { name = "django-treebeard", specifier = "==4.7.1" },
     { name = "django-unfold", specifier = "==0.78.1" },
     { name = "djangorestframework", specifier = "==3.18.2" },
-    { name = "djlint", specifier = "==1.36.4" },
     { name = "draftjs-exporter", specifier = "==2.1.7" },
     { name = "easy-thumbnails", specifier = "==2.10.1" },
     { name = "editorconfig", specifier = "==0.17.1" },
@@ -754,7 +750,6 @@ requires-dist = [
     { name = "propcache", specifier = "==0.3.2" },
     { name = "pycountry", specifier = "==24.6.1" },
     { name = "pycparser", specifier = "==2.22" },
-    { name = "pylint", specifier = "==4.0.9" },
     { name = "pyparsing", specifier = "==3.2.5" },
     { name = "pypdf", specifier = "==6.21.4" },
     { name = "python-dateutil", specifier = "==2.9.0.post0" },
@@ -770,7 +765,6 @@ requires-dist = [
     { name = "requests", specifier = "==2.33.1" },
     { name = "requests-oauthlib", specifier = "==2.0.0" },
     { name = "rocketchat-api", specifier = "==1.35.1" },
-    { name = "ruff", specifier = "==0.12.10" },
     { name = "sepa", url = "https://artifact-keeper.tegonal.com/api/v1/repositories/tgnl-pypi/download/sepa-0.5.4+mst1-py3-none-any.whl" },
     { name = "six", specifier = "==1.17.0" },
     { name = "soupsieve", specifier = "==4.0" },
@@ -813,7 +807,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "djlint", specifier = ">=1.36.4" },
-    { name = "pylint", specifier = ">=3.3.8" },
+    { name = "pylint", specifier = ">=4.0.9" },
     { name = "ruff", specifier = ">=0.12.10" },
 ]
 
