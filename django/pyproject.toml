@@ -246,5 +246,5 @@ format_js = true
 dev = [
     "djlint>=1.36.4",
     "pylint>=4.0.9",
-    "ruff>=0.12.10",
+    "ruff>=0.17.6",
 ]
