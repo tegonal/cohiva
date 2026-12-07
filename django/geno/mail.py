@@ -107,7 +107,7 @@ class DocumentMailer:
         self.zipfile = None
         self.output_format = None
         self.templates: list[DocumentTemplate] = []
-        self.recipients = []
+        self.recipients: list[Recipient] = []
         self.contexts = {}
         self.test_email_address = None
         self.dry_run = dry_run
@@ -471,7 +471,7 @@ class DocumentMailer:
             for template in data["template_files"]:
                 self.add_document_template(template)
         except Exception as e:
-            return {"errors": [{"info": f"Fehler: Konte Dokumentvorlage nicht hinzufügen: {e}"}]}
+            return {"errors": [{"info": f"Fehler: Konnte Dokumentvorlage nicht hinzufügen: {e}"}]}
 
         for member in data["members"]:
             if "contract_id" in member:
@@ -485,14 +485,21 @@ class DocumentMailer:
             self.add_recipient(recipient, contract, member["extra_info"])
 
         document_generator = DocumentGenerator(dry_run=is_test)
+        recipient: Recipient | None = None
         try:
             for recipient in self.recipients:
+                assert recipient is not None
                 document_generator.render_documents_for_recipient(recipient, self.templates)
         except Exception as e:
-            logger.error(f"Fehler beim Erstellen der Dokumente: {e}")
+            recipient_info = f"{recipient} <{recipient.address.email}>" if recipient else "(none)"
+            logger.error(f"Fehler beim Erstellen der Dokumente für {recipient_info}: {e}")
             self.cleanup()
             document_generator.cleanup()
-            return {"errors": [{"info": f"Fehler beim Erstellen der Dokumente: {e}"}]}
+            return {
+                "errors": [
+                    {"info": f"Fehler beim Erstellen der Dokumente für {recipient_info}: {e}"}
+                ]
+            }
 
         self.send_output()
         self.rollback_failed_recipients()

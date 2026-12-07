@@ -1198,23 +1198,27 @@ class DocumentProcessTest(GenoAdminTestCase):
     def test_statement_generation_fails(self, mock_get_share_statement_data):
         """Handle failure of statement generation."""
         mock_get_share_statement_data.side_effect = RuntimeError("Test Exception")
-        adr_noskip = Address.objects.create(
-            name="Noskip", email="noskip@example.com", city_zipcode="3000", city_name="Bern"
+        adr = Address.objects.create(
+            name="Testname",
+            first_name="Firstname",
+            email="noskip@example.com",
+            city_zipcode="3000",
+            city_name="Bern",
         )
         Share.objects.create(
-            name=adr_noskip,
+            name=adr,
             share_type=self.sharetypes[0],
             payment_date=datetime.date(2000, 2, 15),
             value=1000,
         )
-        self.setup_addresses([adr_noskip])
+        self.setup_addresses([adr])
 
         ret = self.send_with_templates("Statement")
         self.assertEmailSent(0)
         self.assertResultCount(ret, 0, 0, 1)
         self.assertInResults(
             ret["errors"],
-            "Fehler beim Erstellen der Dokumente: "
+            "Fehler beim Erstellen der Dokumente für Testname, Firstname <noskip@example.com>: "
             "Fehler beim Erstellen des Kontoauszugs: Test Exception",
         )
 
