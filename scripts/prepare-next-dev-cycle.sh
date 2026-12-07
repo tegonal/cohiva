@@ -22,43 +22,49 @@ sourceOnce "$dir_of_tegonal_scripts/releasing/prepare-next-dev-cycle-template.sh
 sourceOnce "$scriptsDir/before-pr.sh"
 
 function prepareNextDevCycle() {
-	source "$dir_of_tegonal_scripts/releasing/common-constants.source.sh" || die "could not source common-constants.source.sh"
+	source "$dir_of_tegonal_scripts/releasing/params/prepare-next-dev-cycle-template.params.source.sh" || traceAndDie "could not source prepare-next-dev-cycle-template.params.source.sh"
+	source "$dir_of_tegonal_scripts/releasing/params/prepare-next-dev-cycle-template.params-definition.source.sh" || traceAndDie "could not source prepare-next-dev-cycle-template.params-definition.source.sh"
 
-	# shellcheck disable=SC2034   # they seem unused but are necessary in order that parseArguments doesn't create global readonly vars
-	local version projectsRootDir additionalPattern beforePrFn
+	local -a prepareNextDevCycleTemplate_withExceptions=()
+	arrDropTuplesByKey prepareNextDevCycleTemplateParams 3 prepareNextDevCycleTemplate_withExceptions \
+		additionalPattern afterVersionUpdateHook
+	local -ra prepareNextDevCycleTemplate_withExceptions
+
 	# shellcheck disable=SC2034   # is passed by name to parseArguments
 	local -ra params=(
-		version "$versionParamPattern" 'the version for which we prepare the dev cycle'
-		projectsRootDir "$projectsRootDirParamPattern" "$projectsRootDirParamDocu"
-		additionalPattern "$additionalPatternParamPattern" "is ignored as additional pattern is specified internally, still here as release-template uses this argument"
-		beforePrFn "$beforePrFnParamPattern" "$beforePrFnParamDocu"
+		"${prepareNextDevCycleTemplate_withExceptions[@]}"
+		additionalPattern "$additionalPatternParamPattern" "is ignored because the function itself overwrites it, still here as release.sh uses this argument indirectly."
 	)
-	parseArguments params "" "$COHIVA_VERSION" "$@"
-	# we don't check if all args are set (and neither set default values) as we currently don't use
-	# any param in here but just delegate to prepareNextDevCycleTemplate.
+
+	parseArguments params "" "$COHIVA_VERSION" "$@" || return $?
+	source "$dir_of_tegonal_scripts/releasing/params/prepare-next-dev-cycle-template.default-args.source.sh" || die "could not source prepare-next-dev-cycle-template.default-args.source.sh"
+	exitIfNotAllArgumentsSet params "" "$COHIVA_VERSION"
+
+	local -a prepareNextDevCycleTemplateArgs
+	addLocalVarMatchingParamNamesToArgs prepareNextDevCycleTemplate_withExceptions prepareNextDevCycleTemplateArgs
 
 	function prepare_next_afterVersionHook() {
-		local version projectsRootDir additionalPattern
-		parseArguments afterVersionHookParams "" "$COHIVA_VERSION" "$@"
+		source "$dir_of_tegonal_scripts/releasing/params/after-version-update-hook.params.source.sh" || traceAndDie "could not source after-version-update-hook.params.source.sh"
+		source "$dir_of_tegonal_scripts/releasing/params/after-version-update-hook.params-definition.source.sh" || traceAndDie "could not source after-version-update-hook.params-definition.source.sh"
+		parseArguments afterVersionHookParams "" "$COHIVA_VERSION" "$@" || return $?
+		exitIfNotAllArgumentsSet afterVersionHookParams "" "$COHIVA_VERSION"
 
 		local -r devVersionWithoutLeadingV="${version:1}-SNAPSHOT"
 
 		perl -0777 -i \
-                        -pe "s@(__version__ = )\"[^\"]+\"@\${1}\"$devVersionWithoutLeadingV\"@g;" \
-                        "$projectsRootDir/django/cohiva/version.py"
+			-pe "s@(__version__ = )\"[^\"]+\"@\${1}\"$devVersionWithoutLeadingV\"@g;" \
+			"$projectsRootDir/django/cohiva/version.py"
 
-                find "$projectsRootDir/pwa" -maxdepth 1 -name "package*.json" | xargs perl -0777 -i \
-                        -pe "s@(\"version\": )\"[^\"]+\"@\${1}\"$devVersionWithoutLeadingV\"@g;"
+		find "$projectsRootDir/pwa" -maxdepth 1 -name "package*.json" | xargs perl -0777 -i \
+			-pe "s@(\"version\": )\"[^\"]+\"@\${1}\"$devVersionWithoutLeadingV\"@g;"
 	}
 
 	# similar as in release.sh, you might need to update it there as well if you change something here
-	local -r additionalPattern="(COHIVA_VERSION=['\"])[^'\"]+(['\"])"
+	local -r ownAdditionalPattern="(COHIVA_VERSION=['\"])[^'\"]+(['\"])"
 
-	prepareNextDevCycleTemplate \
-		--project-dir "$projectsRootDir" \
-		"$@" \
-		--pattern "$additionalPattern" \
-		--after-version-update-hook prepare_next_afterVersionHook
+	prepareNextDevCycleTemplate "${prepareNextDevCycleTemplateArgs[@]}" \
+		"$additionalPatternParamPatternLong" "$ownAdditionalPattern" \
+		"$afterVersionUpdateHookParamPatternLong" prepare_next_afterVersionHook
 }
 
 ${__SOURCED__:+return}
