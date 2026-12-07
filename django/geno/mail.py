@@ -497,7 +497,11 @@ class DocumentMailer:
             document_generator.cleanup()
             return {
                 "errors": [
-                    {"info": f"Fehler beim Erstellen der Dokumente für {recipient_info}: {e}"}
+                    {
+                        "info": escape(
+                            f"Fehler beim Erstellen der Dokumente für {recipient_info}: {e}"
+                        )
+                    }
                 ]
             }
 
