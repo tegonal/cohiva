@@ -2375,7 +2375,7 @@ class Contract(GenoBase):
     class Meta:
         verbose_name = "Vertrag"
         verbose_name_plural = "Verträge"
-        ordering = ("date_end", "-date")
+        ordering = ("date_end", "-date", "id")
         permissions = (
             (
                 "rental_contracts",

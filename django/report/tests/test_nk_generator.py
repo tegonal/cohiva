@@ -631,7 +631,8 @@ class NKReportGeneratorTest(NkReportTestCase):
         # Create a new generator and regenerate the bill
         rg2 = NkReportGenerator(self.report, True, output_root="/tmp/")
         assert contract.id is not None
-        mocks2 = self.generate_with_mock_output(rg2, regenerate_contract_id=contract.id)
+        regeneration_data = {"contract_id": contract.id}
+        mocks2 = self.generate_with_mock_output(rg2, regeneration_data=regeneration_data)
 
         # Verify regeneration failed
         self.assertFalse(mocks2["create_qrbill"].called)
@@ -657,7 +658,8 @@ class NKReportGeneratorTest(NkReportTestCase):
         # Create a new generator and regenerate the bill
         rg2 = NkReportGenerator(self.report, False, output_root="/tmp/")
         assert contract.id is not None
-        mocks2 = self.generate_with_mock_output(rg2, regenerate_contract_id=contract.id)
+        regeneration_data = {"contract_id": contract.id}
+        mocks2 = self.generate_with_mock_output(rg2, regeneration_data=regeneration_data)
 
         # Verify regeneration succeeded
         self.assertTrue(mocks2["create_qrbill"].called)
@@ -723,7 +725,8 @@ class NKReportGeneratorTest(NkReportTestCase):
         # Create a new generator and regenerate the bill
         rg2 = NkReportGenerator(self.report, False, output_root="/tmp/")
         assert contract.id is not None
-        mocks2 = self.generate_with_mock_output(rg2, regenerate_contract_id=contract.id)
+        regeneration_data = {"contract_id": contract.id}
+        mocks2 = self.generate_with_mock_output(rg2, regeneration_data=regeneration_data)
 
         # Verify that the akonto recommendation is created with the same context
         self.assertGreaterEqual(mocks["create_akonto_recommendation"].call_count, 1)

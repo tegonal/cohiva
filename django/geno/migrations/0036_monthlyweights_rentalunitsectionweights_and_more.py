@@ -468,4 +468,22 @@ class Migration(migrations.Migration):
                 verbose_name="Rechnung verknüpft mit",
             ),
         ),
+        migrations.AlterModelOptions(
+            name="contract",
+            options={
+                "ordering": ("date_end", "-date", "id"),
+                "permissions": (
+                    (
+                        "rental_contracts",
+                        "Kann Mietverträge erstellen, NK-Abrechung, Pflichtanteile überprüfen",
+                    ),
+                    (
+                        "rental_objects",
+                        "Kann Mieter-/Objektespiegel erstellen und Mietobjekt-Dokumente erstellen",
+                    ),
+                ),
+                "verbose_name": "Vertrag",
+                "verbose_name_plural": "Verträge",
+            },
+        ),
     ]

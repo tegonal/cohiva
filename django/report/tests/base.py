@@ -463,12 +463,12 @@ class NkReportTestCase(ReportTestCase):
         mock_create_rental_unit_files,
         mock_render_qrbill,
         mock_create_qrbill,
-        regenerate_contract_id: int | None = None,
+        regeneration_data: dict | None = None,
     ):
         """Call generate() or regenerate_bill() with mocked output functions.
         Returns a dict of the mock objects."""
-        if regenerate_contract_id:
-            ret = report_generator.regenerate_bill(regenerate_contract_id)
+        if regeneration_data:
+            ret = report_generator.regenerate_bill(regeneration_data)
         else:
             ret = report_generator.generate()
         return {

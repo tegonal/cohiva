@@ -12,7 +12,5 @@ router.register(r"contract", views.ContractViewSet)
 urlpatterns = [
     ## API endpoints
     path("", include(router.urls)),
-    path("qrbill/", views.QRBill.as_view()),
-    path("akonto/", views.Akonto.as_view()),
     path("capabilities/", views.CapabilitiesView.as_view()),
 ]
