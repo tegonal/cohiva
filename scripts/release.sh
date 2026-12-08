@@ -68,6 +68,10 @@ function release() {
 			-pe "s@(__version__ = )\"[^\"]+\"@\${1}\"$versionWithoutLeadingV\"@g;" \
 			"$projectsRootDir/django/cohiva/version.py"
 
+                perl -0777 -i \
+                    -pe "s@(version = )\"[^\"]+\"@\${1}\"$versionWithoutLeadingV\"@g;" \
+                    "$projectsRootDir/django/pyproject.toml"
+
 		find "$projectsRootDir/pwa" -maxdepth 1 -name "package*.json" | xargs perl -0777 -i \
 			-pe "s@(\"version\": )\"[^\"]+\"@\${1}\"$versionWithoutLeadingV\"@g;"
 	}
