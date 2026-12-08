@@ -285,12 +285,12 @@ class GenoBaseAdmin(AuditlogHistoryAdminMixin, ModelAdmin, ExportXlsMixin):
         The fields attribute is a list/tuple that contains field names or
         field name groups (lists/tuples of strings).
         """
-        if hasattr(cls, "fields") and isinstance(cls.fields, (list, tuple)):
+        if hasattr(cls, "fields") and isinstance(cls.fields, list | tuple):
             filtered_fields = []
             for field in cls.fields:
                 if isinstance(field, str) and not filter_func([field]):
                     continue
-                if isinstance(field, (list, tuple)):
+                if isinstance(field, list | tuple):
                     filtered_subset = filter_func(field)
                     if filtered_subset:
                         filtered_fields.append(tuple(filtered_subset))
@@ -305,10 +305,10 @@ class GenoBaseAdmin(AuditlogHistoryAdminMixin, ModelAdmin, ExportXlsMixin):
         The fieldsets attribute is a list/tuple of fieldsets of the form
           ( "Fieldset label", {"fields": ("field 1", "field 2")} )
         """
-        if hasattr(cls, "fieldsets") and isinstance(cls.fieldsets, (list, tuple)):
+        if hasattr(cls, "fieldsets") and isinstance(cls.fieldsets, list | tuple):
             for fieldset in cls.fieldsets:
                 if (
-                    isinstance(fieldset, (list, tuple))
+                    isinstance(fieldset, list | tuple)
                     and len(fieldset) > 1
                     and isinstance(fieldset[1], dict)
                     and "fields" in fieldset[1]
@@ -318,7 +318,7 @@ class GenoBaseAdmin(AuditlogHistoryAdminMixin, ModelAdmin, ExportXlsMixin):
                         if isinstance(field, str):
                             if filter_func([field]):
                                 filtered_fields.append(field)
-                        elif isinstance(field, (list, tuple)):
+                        elif isinstance(field, list | tuple):
                             filtered_subset = filter_func(list(field))
                             if filtered_subset:
                                 filtered_fields.append(tuple(filtered_subset))
@@ -338,14 +338,14 @@ class GenoBaseAdmin(AuditlogHistoryAdminMixin, ModelAdmin, ExportXlsMixin):
         """
         for attr in attributes:
             fields = getattr(cls, attr, [])
-            if isinstance(fields, (list, tuple)):
+            if isinstance(fields | (list, tuple)):
                 filtered_fields = []
                 for field in getattr(cls, attr):
                     field_name = None
                     if isinstance(field, str):
                         field_name = field
                     elif (
-                        isinstance(field, (list, tuple))
+                        isinstance(field, list | tuple)
                         and len(field)
                         and isinstance(field[0], str)
                     ):

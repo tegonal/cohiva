@@ -186,7 +186,7 @@ class MenuItem:
 
     def get_permission(self, request):
         if self._permission:
-            if isinstance(self._permission, (list, tuple)):
+            if isinstance(self._permission, list | tuple):
                 return request.user.has_perms(self._permission)
             return request.user.has_perm(self._permission)
         return False
