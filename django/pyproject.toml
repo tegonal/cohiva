@@ -1,6 +1,6 @@
 [project]
 name = "cohiva"
-version = "v.1.6.0-SNAPSHOT"
+version = "1.6.0-SNAPSHOT"
 description = "Cohiva is an open-source tool that facilitates administration and community-building of housing projects."
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
