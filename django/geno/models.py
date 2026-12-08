@@ -416,16 +416,20 @@ class Address(GenoBase):
         return False
 
     def get_roles(self):
+        from portal.models import UserRole
         roles = []
         if self.active:
-            roles.append("user")
-            if self.is_member():
-                roles.append("member")
-            if is_renting(self):
-                roles.append("renter")
-                roles.append("community")
-            elif self.is_tenant():
-                roles.append("community")
+            for role in UserRole.objects.all():
+                if role.base_role == "user" or role.base_role == "member" and self.is_member():
+                    roles.append(role)
+                elif (
+                    role.base_role == "renter"
+                    and is_renting(self)
+                    or role.base_role == "community"
+                    and (is_renting(self) or self.is_tenant())
+                ):
+                    # TODO: should we filter by building already here?
+                    roles.append(role)
         return roles
 
     def get_full_name(self):

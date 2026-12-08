@@ -1,4 +1,5 @@
 from geno.models import ContentTemplate
+from portal.models import UserRole
 from reservation.models import (
     ReservationObject,
     ReservationPrice,
@@ -16,26 +17,31 @@ def create_reservationtypes(cls):
         text="{{anrede}}\n\nReservations-Bestätigung:\n\nBezeichnung: {{reservation_object}}\nVon: {{reservation_from}}\nBis: {{reservation_to}}\nReservationsnummer: {{reservation_id}}",
     )
 
+    role_user = UserRole.objects.create(name="user", base_role="user")
+    role_member = UserRole.objects.create(name="member", base_role="member")
+    role_renter = UserRole.objects.create(name="renter", base_role="renter")
+    role_community = UserRole.objects.create(name="community", base_role="community")
+
     rt = ReservationType.objects.create(
         name="Gästezimmer",
         fixed_time=True,
         default_time_start="12:00",
         default_time_end="14:00",
-        required_role="renter",
+        required_role=role_renter,
         confirmation_email_template=confirmation_template,
     )
     cls.reservationtypes["Gästezimmer"] = rt
 
-    rt = ReservationType.objects.create(name="Werkstatt", required_role="community")
+    rt = ReservationType.objects.create(name="Werkstatt", required_role=role_community)
     cls.reservationtypes["Werkstatt"] = rt
 
     rt = ReservationType.objects.create(
-        name="Dachküche", required_role="member", summary_required=True
+        name="Dachküche", required_role=role_member, summary_required=True
     )
     cls.reservationtypes["Dachküche"] = rt
 
     rt = ReservationType.objects.create(
-        name="Sitzungszimmer", required_role="user", summary_required=True
+        name="Sitzungszimmer", required_role=role_user, summary_required=True
     )
     cls.reservationtypes["Sitzungszimmer"] = rt
 
