@@ -10,10 +10,6 @@ from wagtail.models import Page
 
 from geno.models import Address, Building, GenoBase
 
-# TODO: This should be refactored to a more general user role model and moved from the
-#       reservation module to cohiva or geno.
-from reservation.models import RESERVATIONTYPE_ROLE_CHOICES
-
 UserModel = auth.get_user_model()
 
 
@@ -131,6 +127,41 @@ class TenantAdmin(GenoBase):
         return ", ".join([str(b) for b in self.buildings.filter(active=True)])
 
 
+BASE_USER_ROLE_CHOICES = (
+    ("user", _("Alle aktiven Benutzer:innen")),
+    ("member", _("Alle Mitglieder")),
+    ("renter", _("Alle Mieter:innen")),
+    ("community", _("Alle in der Siedlung")),
+)
+
+
+class UserRole(GenoBase):
+    name = models.CharField(_("Name"), max_length=100, unique=True)
+    base_role = models.CharField(
+        _("Base user role"),
+        max_length=30,
+        choices=BASE_USER_ROLE_CHOICES,
+        help_text=_(
+            "The base set of users. Tenants and external users can further be restricted "
+            "by building below."
+        ),
+    )
+    restrict_to_buildings = models.ManyToManyField(
+        Building,
+        verbose_name=_("Restrict to buildings"),
+        blank=True,
+        help_text=_(
+            "Users matching the base role need to be related to one of these buildings. "
+            "When left emtpy, no restriction applies."
+        ),
+    )
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = _("User role")
+        verbose_name_plural = _("User roles")
+
+
 class OAuthUserStats(models.Model):
     application = models.ForeignKey(
         settings.OAUTH2_PROVIDER_APPLICATION_MODEL, on_delete=models.CASCADE
@@ -185,11 +216,9 @@ class OAuthAppPermissionRule(models.Model):
     application_settings = models.ForeignKey(
         OAuthAppSettings, on_delete=models.CASCADE, related_name="permissions"
     )
-    role = models.CharField(
-        _("User role"),
-        max_length=30,
-        choices=RESERVATIONTYPE_ROLE_CHOICES,
-        blank=True,
+    role = models.ForeignKey(
+        UserRole,
+        on_delete=models.RESTRICT,
         help_text=_("Apply rule to users with this role. If left empty it matches ALL users."),
     )
     group = models.ForeignKey(
