@@ -7,7 +7,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 # Defines default args for ...params-definition.source.sh
@@ -23,4 +23,4 @@
 # shellcheck disable=SC2154		# we assume default-args is sourced after params-definition
 for var in "${release_hideFromUser[@]}"; do
 	unset "$var"
-done
+done || return $?

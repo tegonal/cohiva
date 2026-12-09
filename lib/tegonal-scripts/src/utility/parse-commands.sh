@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 #  Intended to parse command line arguments of a script which uses commands and delegates accordingly.
@@ -181,7 +181,7 @@ function parse_commands_printHelp() {
 		else
 			echo "$name"
 		fi
-	done
+	done || return $?
 	echo ""
 	echo "--help     prints this help"
 	echo "--version  prints the version of this script"

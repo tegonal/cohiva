@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 #  utility functions for dealing with arrays
@@ -124,22 +124,22 @@ function arrFilter() {
 
 	local -rn arrFilter_arrIn=$1
 	local -rn arrFilter_arrOut=$2
-	local -r predicate=$3
+	local -r arrFilter_predicate=$3
 	shift 3 || traceAndDie "could not shift by 3"
 
 	exitIfArgIsNotArray arrFilter_arrIn 1
 	exitIfArgIsNotArrayOrIsNonEmpty arrFilter_arrOut 2
-	exitIfArgIsNotFunction "$predicate" 3
+	exitIfArgIsNotFunction "$arrFilter_predicate" 3
 
 	local -ri arrFilter_arrInLength="${#arrFilter_arrIn[@]}"
 
-	local -i i
-	for ((i = 0; i < arrFilter_arrInLength; ++i)); do
-		local entry="${arrFilter_arrIn[$i]}"
-		if "$predicate" "$entry" "$i"; then
-			arrFilter_arrOut+=("$entry")
+	local -i arrFilter_i
+	for ((arrFilter_i = 0; arrFilter_i < arrFilter_arrInLength; ++arrFilter_i)); do
+		local arrFilter_entry="${arrFilter_arrIn[$arrFilter_i]}"
+		if "$arrFilter_predicate" "$arrFilter_entry" "$arrFilter_i"; then
+			arrFilter_arrOut+=("$arrFilter_entry")
 		fi
-	done
+	done || return $?
 }
 
 # since 4.13.0
@@ -186,7 +186,7 @@ function arrPartitionTuples() {
 		else
 			arrPartitionTuples_arrFalse+=("${arrPartitionTuples_tuple[@]}")
 		fi
-	done
+	done || return $?
 }
 
 # since 4.13.0
@@ -222,7 +222,7 @@ function arrPartitionTuplesByKey() {
 			traceAndDie "got an empty tuple key which is illegal"
 		fi
 		arrPartitionTuplesByKey_keys["$arrPartitionTuplesByKey_key"]=0
-	done
+	done || return $?
 
 	# shellcheck disable=SC2329   # is passed by name to arrPartitionTuples
 	function arrPartitionTuplesByKey_fn() {
@@ -238,7 +238,7 @@ function arrPartitionTuplesByKey() {
 		if ((arrPartitionTuplesByKey_keys["$arrPartitionTuplesByKey_key"] == 0)); then
 			arrPartitionTuplesByKey_missing+=("$arrPartitionTuplesByKey_key")
 		fi
-	done
+	done || return $?
 	if ((${#arrPartitionTuplesByKey_missing[@]} > 0)); then
 		traceAndDie "the following keys were not found as first entry of a tuple in ${!arrPartitionTuplesByKey_arrIn}: ${arrPartitionTuplesByKey_missing[*]}"
 	fi
@@ -288,27 +288,27 @@ function arrTakeEveryX() {
 	local -rn arrTakeEveryX_arrIn=$1
 	# shellcheck disable=SC2034   # is passed by name to arrFilter
 	local -rn arrTakeEveryX_arrOut=$2
-	local -r moduloTmp=$3
-	local -r offsetTmp=$4
+	local -r arrTakeEveryX_moduloTmp=$3
+	local -r arrTakeEveryX_offsetTmp=$4
 	shift 4 || traceAndDie "could not shift by 4"
 
-	exitIfArgIsNotInt "$moduloTmp" 3
-	exitIfArgIsNotInt "$offsetTmp" 4
-	local -ri modulo=$moduloTmp
-	local -ri offset=$offsetTmp
-	if ((modulo <= 0)); then
-		traceAndDie "modulo must be greater than 0, was %" "$modulo"
+	exitIfArgIsNotInt "$arrTakeEveryX_moduloTmp" 3
+	exitIfArgIsNotInt "$arrTakeEveryX_offsetTmp" 4
+	local -ri arrTakeEveryX_modulo=$arrTakeEveryX_moduloTmp
+	local -ri arrTakeEveryX_offset=$arrTakeEveryX_offsetTmp
+	if ((arrTakeEveryX_modulo <= 0)); then
+		traceAndDie "modulo must be greater than 0, was %s" "$arrTakeEveryX_modulo"
 	fi
-	if ((offset < 0)); then
-		traceAndDie "offset must be greater than or equal to 0, was %" "$offset"
+	if ((arrTakeEveryX_offset < 0)); then
+		traceAndDie "offset must be greater than or equal to 0, was %s" "$arrTakeEveryX_offset"
 	fi
 
 	# arrFilter will check that arrTakeEveryX_arrIn and arrTakeEveryX_arrOut are arrays and arrOut non empty
 
 	# shellcheck disable=SC2329   # is passed by name to arrFilter
 	function arrTakeEveryX_fn() {
-		local -r index=$2
-		(((index - offset) % modulo == 0))
+		local -r arrTakeEveryX_index=$2
+		(((arrTakeEveryX_index - arrTakeEveryX_offset) % arrTakeEveryX_modulo == 0))
 	}
 	arrFilter arrTakeEveryX_arrIn arrTakeEveryX_arrOut arrTakeEveryX_fn
 	unset arrTakeEveryX_fn
@@ -325,13 +325,13 @@ function arrStringEntryMaxLength() {
 	shift 1 || traceAndDie "could not shift by 1"
 	exitIfArgIsNotArray arrStringEntryMaxLength_arr 1
 
-	local -i i maxLength=0 arrLength="${#arrStringEntryMaxLength_arr[@]}"
-	for ((i = 0; i < arrLength; ++i)); do
-		local entry="${arrStringEntryMaxLength_arr[i]}"
-		local length=${#entry}
-		if ((length > maxLength)); then
-			maxLength=$length
+	local -i arrStringEntryMaxLength_i arrStringEntryMaxLength_maxLength=0 arrStringEntryMaxLength_arrLength="${#arrStringEntryMaxLength_arr[@]}"
+	for ((arrStringEntryMaxLength_i = 0; arrStringEntryMaxLength_i < arrStringEntryMaxLength_arrLength; ++arrStringEntryMaxLength_i)); do
+		local arrStringEntryMaxLength_entry="${arrStringEntryMaxLength_arr[arrStringEntryMaxLength_i]}"
+		local arrStringEntryMaxLength_length=${#arrStringEntryMaxLength_entry}
+		if ((arrStringEntryMaxLength_length > arrStringEntryMaxLength_maxLength)); then
+			arrStringEntryMaxLength_maxLength=$arrStringEntryMaxLength_length
 		fi
-	done
-	echo "$maxLength"
+	done || return $?
+	echo "$arrStringEntryMaxLength_maxLength"
 }

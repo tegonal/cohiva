@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 #  Updates the placeholder of all labels named `Affected Version` in issue templates.
@@ -32,7 +32,7 @@
 set -euo pipefail
 shopt -s inherit_errexit || { echo >&2 "please update to bash 5, see errors above" && exit 1; }
 unset CDPATH
-export TEGONAL_SCRIPTS_VERSION='v5.3.1'
+export TEGONAL_SCRIPTS_VERSION='v6.0.0'
 
 if ! [[ -v dir_of_tegonal_scripts ]]; then
 	dir_of_tegonal_scripts="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null && pwd 2>/dev/null)/.."
@@ -90,16 +90,16 @@ function updateVersionIssueTemplates() {
 	local yaml
 	find "$directory" '(' -name "*.yml" -o -name "*.yaml" ')' -print0 |
 		while read -r -d $'\0' yaml; do
-			perl -0777 -i \
-				-pe "s/(label:\s*Affected Version[\S\s]+placeholder:\s*)\"[^\"]+\"/\${1}\"$version\"/g;" \
+			VERSION="$version" perl -0777 -i \
+				-pe 's/(label:\s*Affected Version[\S\s]+?placeholder:\s*)"[^"]+"/${1}"$ENV{VERSION}"/g;' \
 				"$yaml" || returnDying "was not able to update the version in the issue templates" || return $?
 
 			if [[ -n $additionalPattern ]]; then
-				perl -0777 -i \
-					-pe "s/$additionalPattern/\${1}$version\${2}/g;" \
+				ADDITIONAL_PATTERN="$additionalPattern" VERSION="$version" perl -0777 -i \
+					-pe 's/$ENV{ADDITIONAL_PATTERN}/${1}$ENV{VERSION}${2}/g;' \
 					"$yaml" || returnDying "error during the additional replacement, see above" || return $?
 			fi
-		done
+		done || return $?
 }
 ${__SOURCED__:+return}
 updateVersionIssueTemplates "$@"

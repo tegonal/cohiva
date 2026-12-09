@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 #  Searches for <!-- for main --> ... <!-- for main end --> as well as for
@@ -36,7 +36,7 @@
 set -euo pipefail
 shopt -s inherit_errexit || { echo >&2 "please update to bash 5, see errors above" && exit 1; }
 unset CDPATH
-export TEGONAL_SCRIPTS_VERSION='v5.3.1'
+export TEGONAL_SCRIPTS_VERSION='v6.0.0'
 
 if ! [[ -v dir_of_tegonal_scripts ]]; then
 	dir_of_tegonal_scripts="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null && pwd 2>/dev/null)/.."
@@ -70,9 +70,10 @@ function toggleSections() {
 		local file=$1
 		local comment=$2
 		local uncomment=$3
-		perl -0777 -i \
-			-pe "s/(<!-- for $comment -->\n)\n([\S\s]*?)(\n<!-- for $comment end -->\n)/\${1}<!--\n\${2}-->\${3}/g;" \
-			-pe "s/(<!-- for $uncomment -->\n)<!--\n([\S\s]*?)-->(\n<!-- for $uncomment end -->)/\${1}\n\${2}\${3}/g" \
+
+		COMMENT="$comment" UNCOMMENT="$uncomment" perl -0777 -i \
+			-pe 's/(<!-- for $ENV{COMMENT} -->\n)\n([\S\s]*?)(\n<!-- for $ENV{COMMENT} end -->\n)/${1}<!--\n${2}-->${3}/g;' \
+			-pe 's/(<!-- for $ENV{UNCOMMENT} -->\n)<!--\n([\S\s]*?)-->(\n<!-- for $ENV{UNCOMMENT} end -->)/${1}\n${2}${3}/g;' \
 			"$file"
 	}
 
