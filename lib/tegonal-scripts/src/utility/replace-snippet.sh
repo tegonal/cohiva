@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 #  Helper script to replace a snippet in HTML based files (e.g. in a Markdown file).
@@ -68,8 +68,8 @@ function replaceSnippet() {
 	find "$dir" -name "$pattern" -print0 |
 		while read -r -d $'\0' target; do
 			echo "updating $id in $target"
-			SNIPPET="$snippet" perl -0777 -i \
-				-pe "s@<${id}>[\S\s]+</${id}>@<${id}>\n\n<!-- auto-generated, do not modify here but in $source -->\n\$ENV{SNIPPET}\n\n</${id}>@g;" \
+			SNIPPET="$snippet" ID="$id" SOURCE="$source" perl -0777 -i \
+				-pe 's@<$ENV{ID}>[\S\s]+?</$ENV{ID}>@<$ENV{ID}>\n<!-- auto-generated, do not modify here but in $ENV{SOURCE} -->\n\n$ENV{SNIPPET}\n\n</$ENV{ID}>@g;' \
 				"$target" || return $?
 		done || return $?
 }

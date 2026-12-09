@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 #  Carry out some common update version steps either during releasing or in preparing the next dev cycle (indicated via
@@ -56,7 +56,7 @@
 set -euo pipefail
 shopt -s inherit_errexit || { echo >&2 "please update to bash 5, see errors above" && exit 1; }
 unset CDPATH
-export TEGONAL_SCRIPTS_VERSION='v5.3.1'
+export TEGONAL_SCRIPTS_VERSION='v6.0.0'
 
 if ! [[ -v dir_of_tegonal_scripts ]]; then
 	dir_of_tegonal_scripts="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null && pwd 2>/dev/null)/.."
@@ -79,7 +79,7 @@ function updateVersionCommonSteps() {
 
 	local -r projectsScriptsDir="$projectsRootDir/scripts"
 
-	if [[ $forRelease = true ]]; then
+	if [[ $forRelease == true ]]; then
 		sneakPeekBanner -c hide || return $?
 		toggleSections -c release || return $?
 	else
@@ -98,9 +98,9 @@ function updateVersionCommonSteps() {
 				"$versionParamPatternLong" "$version" \
 				"$additionalPatternParamPatternLong" "$additionalPattern" \
 				-d "$script" || return $?
-		done
+		done || return $?
 
-	if [[ $forRelease = true ]]; then
+	if [[ $forRelease == true ]]; then
 		updateVersionReadme \
 			"$versionParamPatternLong" "$version" \
 			"$additionalPatternParamPatternLong" "$additionalPattern" || return $?

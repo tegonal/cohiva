@@ -7,7 +7,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 #  Functions to check declarations
@@ -109,11 +109,11 @@ function checkArgIsArray() {
 	local -r argNumberOrName=$2
 	shift 2 || traceAndDie "could not shift by 2"
 
-	reg='^declare -a.*'
+	declareARegex='^declare -a.*'
 	local arrayDefinition
 	# we are not failing (with || die...) on this line as the if will fail afterwards
 	arrayDefinition="$(recursiveDeclareP checkArgIsArray_arr)" || traceAndDie "could not get array definition of %s" "${!checkArgIsArray_arr}"
-	if ! [[ $arrayDefinition =~ $reg ]]; then
+	if ! [[ $arrayDefinition =~ $declareARegex ]]; then
 		local funcName
 		funcName=$(getCallerFuncNameButIgnore "exitIfArgIsNotArray" "exitIfArgIsNotArrayOrIsEmpty" "exitIfArgIsNotArrayOrIsNonEmpty")
 		traceAndReturnDying "the passed array \033[0;36m%s\033[0m is broken.\nThe %s argument to %s needs to be a non-associative array, given:\n%s" \
@@ -171,7 +171,7 @@ function checkArgIsArrayWithTuples() {
 	exitIfArgIsNotInt "$tupleNumTmp" 2
 	local -ri tupleNum="$tupleNumTmp"
 	if ((tupleNum <= 0)); then
-		traceAndDie "tupleNum must be greater than 0, was %" "$tupleNum"
+		traceAndDie "tupleNum must be greater than 0, was %s" "$tupleNum"
 	fi
 
 	# shellcheck disable=SC2329	# called by name
@@ -187,10 +187,10 @@ function checkArgIsArrayWithTuples() {
 	local funcName
 	funcName=$(getCallerFuncNameButIgnore "exitIfArgIsNotArrayWithTuples")
 
-	local arrayDefinition
+	local arrayDefinition declareARegex
 	arrayDefinition=$(recursiveDeclareP checkArgIsArrayWithTuples_paramArr) || traceAndDie "could not get array definition of %s" "${!checkArgIsArrayWithTuples_paramArr}"
-	reg='declare -a.*'
-	if ! [[ "$arrayDefinition" =~ $reg ]]; then
+	declareARegex='declare -a.*'
+	if ! [[ "$arrayDefinition" =~ $declareARegex ]]; then
 		logError "the passed array \033[0;36m%s\033[0m is broken" "${!checkArgIsArrayWithTuples_paramArr}"
 		printf >&2 "The %s argument to %s needs to be a non-associative array containing %s, given:\n" "$argNumberOrName" "$funcName" "$tupleRepresents"
 		echo >&2 "$arrayDefinition"
@@ -228,9 +228,9 @@ function checkArgIsArrayWithTuples() {
 			fi
 			for ((j = i; j < length; ++j)); do
 				printf >&2 '"%s" ' "${checkArgIsArrayWithTuples_paramArr[$j]}"
-			done
+			done || return $?
 			printf >&2 "\n"
-		done
+		done || return $?
 		printStackTrace
 		exit 9
 	fi
@@ -341,17 +341,15 @@ function exitIfVarsNotAlreadySetBySource() {
 		if ! [[ -v "$varName" ]] || [[ -z ${!varName} ]]; then
 			traceAndDie "looks like \$%s was not defined by %s where this file (%s) was sourced" "$varName" "${BASH_SOURCE[2]:-${BASH_SOURCE[1]}}" "${BASH_SOURCE[0]}"
 		fi
-	done
+	done || return $?
 }
 
 function exitIfVariablesNotDeclared() {
 	for variableName in "$@"; do
-		if ! declare -p "$variableName" 2>/dev/null | grep -q 'declare --'; then
-			logError "you need to \`declare\` (\`local\`) the variable \033[0;36m%s\033[0m otherwise we write to the global scope (you can also \`declare\` it in the global scope)" "$variableName"
-			printStackTrace
-			exit 1
+		if ! declare -p "$variableName" &>/dev/null; then
+			traceAndDie "variable \033[0;36m%s\033[0m must be declared before use" "$variableName"
 		fi
-	done
+	done || return $?
 }
 
 function checkPathIsInsideOf() {
@@ -413,7 +411,7 @@ getCallerFuncNameButIgnore() {
 					skip=true
 					break
 				fi
-			done
+			done || return $?
 		fi
 
 		if [[ $skip == false ]]; then
@@ -421,7 +419,7 @@ getCallerFuncNameButIgnore() {
 			return 0
 		fi
 		((++index))
-	done
+	done || return $?
 
 	echo "<could not determine function name, see stacktrace below>"
 }

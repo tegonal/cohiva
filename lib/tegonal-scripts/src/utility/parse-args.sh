@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 #  Intended to parse command line arguments. Provides a simple way to parse named arguments including a documentation
@@ -178,7 +178,7 @@ function parseArguments {
 				((++parseArguments_numOfArgumentsParsed))
 				shift 1 || traceAndDie "could not shift by 1"
 			fi
-		done
+		done || return $?
 
 		if ((parseArguments_expectedName == 0)); then
 			if [[ $parseArguments_argName =~ ^- ]] && (($# > 1)); then
@@ -190,7 +190,7 @@ function parseArguments {
 			exit 9
 		fi
 		shift 1 || traceAndDie "could not shift by 1"
-	done
+	done || return $?
 }
 
 function parse_args_printHelp {
@@ -229,7 +229,7 @@ function parse_args_printHelp {
 		else
 			echo "$pattern"
 		fi
-	done
+	done || return $?
 	echo ""
 	echo "--help     prints this help"
 	echo "--version  prints the version of this script"
@@ -277,7 +277,7 @@ function exitIfNotAllArgumentsSet {
 			logError "%s not set via %s" "$exitIfNotAllArgumentsSet_paramName" "$exitIfNotAllArgumentsSet_pattern"
 			exitIfNotAllArgumentsSet_good=0
 		fi
-	done
+	done || return $?
 	if ((exitIfNotAllArgumentsSet_good == 0)); then
 		echo >&2 ""
 		echo >&2 "following the help documentation:"
@@ -316,5 +316,5 @@ function addLocalVarMatchingParamNamesToArgs() {
 			local -n addVarMatchingParamToArgs_paramFlag="${addVarMatchingParamToArgs_paramName}ParamPatternLong"
 			addVarMatchingParamToArgs_out+=("$addVarMatchingParamToArgs_paramFlag" "${!addVarMatchingParamToArgs_paramName}")
 		fi
-	done
+	done || return $?
 }

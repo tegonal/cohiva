@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 #  function which calls given scripts by passing --help and checks that the exit code is 99 as expected
@@ -52,12 +52,12 @@ function checkHelpCallable() {
 	shift 1 || traceAndDie "could not shift by 1"
 	exitIfArgIsNotArrayOrIsEmpty checkHelpCallable_arr 1
 
-	local script
-	for script in "${checkHelpCallable_arr[@]}"; do
-		local status=0
-		"$script" --help >/dev/null || status=$?
-		[[ $status -eq 99 ]] || die "looks like calling %s failed unexpectedly, see above" "$script"
-	done
+	local checkHelpCallable_script
+	for checkHelpCallable_script in "${checkHelpCallable_arr[@]}"; do
+		local checkHelpCallable_status=0
+		"$checkHelpCallable_script" --help >/dev/null || checkHelpCallable_status=$?
+		[[ $checkHelpCallable_status -eq 99 ]] || die "looks like calling %s failed unexpectedly, see above" "$checkHelpCallable_script"
+	done || return $?
 	logSuccess "given scripts called with --help and all exited with 99"
 }
 
