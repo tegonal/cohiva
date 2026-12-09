@@ -21,9 +21,11 @@ sourceOnce "$dir_of_tegonal_scripts/utility/log.sh"
 
 function cleanupPython() {
 	(
+		logInfo "clean up python"
 		cd "$projectDir"
-		ruff check --fix-only
-		ruff format
+		ruff --version || die "ruff not installed, please install it via 'pip install ruff==0.12.10' or 'uv tool install ruff@0.12.10'"
+		ruff check --fix-only || die "ruff check --fix-only failed"
+		ruff format || die "ruff format failed"
 		logSuccess "Cleaned up Python code"
 	)
 }
@@ -33,16 +35,19 @@ function cleanupPWA() {
 		return
 	fi
 	(
+		logInfo "clean up PWA"
 		cd "$projectDir/pwa"
-		yarn lint:fix
-		yarn prettier:fix
+		printf "yarn version: "
+		yarn --version || die "yarn not installed, please install it via 'npm install --global yarn'"
+		yarn lint:fix || die "yarn lint:fix failed"
+		yarn prettier:fix || die "yarn prettier:fix failed"
 		logSuccess "Cleaned up PWA code"
 	)
 }
 
 function cleanupOnPushToMain() {
-	cleanupPython && \
-	cleanupPWA
+	cleanupPython && echo "" &&
+		cleanupPWA
 }
 
 ${__SOURCED__:+return}

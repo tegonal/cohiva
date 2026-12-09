@@ -23,6 +23,7 @@ sourceOnce "$scriptsDir/run-shellcheck.sh"
 
 function checkPython() {
 	(
+		logInfo "check python"
 		cd "$projectDir"
 		ruff check --ignore D
 	)
@@ -33,6 +34,7 @@ function checkPWA() {
 		return
 	fi
 	(
+		logInfo "check PWA"
 		cd "$projectDir/pwa"
 		yarn build || die "yarn build failed"
 		yarn lint || die "yarn lint failed"
@@ -42,10 +44,10 @@ function checkPWA() {
 
 function beforePr() {
 	# using && because this function might be used on the left side of an ||
-	customRunShellcheck &&
-		cleanupOnPushToMain &&
-		checkPython &&
-		checkPWA &&
+	customRunShellcheck && echo "" &&
+		cleanupOnPushToMain && echo "" &&
+		checkPython && echo "" &&
+		checkPWA && echo "" &&
 		customCheckHelpCallable
 }
 
