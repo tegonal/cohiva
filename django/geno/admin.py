@@ -338,7 +338,7 @@ class GenoBaseAdmin(AuditlogHistoryAdminMixin, ModelAdmin, ExportXlsMixin):
         """
         for attr in attributes:
             fields = getattr(cls, attr, [])
-            if isinstance(fields | (list, tuple)):
+            if isinstance(fields, list | tuple):
                 filtered_fields = []
                 for field in getattr(cls, attr):
                     field_name = None
