@@ -817,9 +817,9 @@ __metadata:
   linkType: hard
 
 "@intlify/shared@npm:^11.4.18":
-  version: 11.4.18
-  resolution: "@intlify/shared@npm:11.4.18"
-  checksum: 10c0/8f2606499946b15f468ec737644d82c87dd67dc8d96a5dc81e3b191e2007dc0b2f482f75b11fc0b455b39a745a81932cacecf77d7947188f13c9a8841bb4250b
+  version: 11.4.27
+  resolution: "@intlify/shared@npm:11.4.27"
+  checksum: 10c0/9b92c970cc52b7824a0c05b3a6a38764d99950d503e3e36a3a8fc3c0ef6120cdbf21f68dede2203f393f26f49d07b07ca1077b71e17d372ff20dc732ac0eae59
   languageName: node
   linkType: hard
 
