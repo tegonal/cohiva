@@ -279,6 +279,7 @@ def check_system_dependencies():
 
         # Optional packages
         optional = {
+            "rsync": "rsync (to load demo data)",
             "poppler": "poppler (for PDF tests)",
             "libreoffice": "libreoffice (for document generation)",
         }
@@ -358,6 +359,7 @@ def check_system_dependencies():
 
         # Optional packages
         optional_apt = [
+            "rsync",  # to load demo data
             "poppler-utils",  # for tests
             "libreoffice-writer",  # for PDF generation
         ]

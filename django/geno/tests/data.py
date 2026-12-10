@@ -566,7 +566,16 @@ def create_registrationevents(cls: type[TestRegistrationForm]):
 
 def create_buildings(cls: "type[GenoAdminTestCase]", count=2):
     cls.buildings = []
-    for i in range(count):
+    cls.buildings.append(
+        Building.objects.create(
+            name="Musterweg 1",
+            street_name="Musterweg",
+            house_number="1",
+            city_zipcode="3000",
+            city_name="Bern",
+        )
+    )
+    for i in range(1, count):
         cls.buildings.append(Building.objects.create(name=f"Musterweg {i + 1}"))
 
 
@@ -654,6 +663,23 @@ def create_rentalunits(cls: "type[GenoAdminTestCase]", building_count=2):
             nk=60,
             rent_netto=390,
             share=4500,
+        )
+    )
+
+    ## Building 2
+    cls.rentalunits.append(
+        RentalUnit.objects.create(
+            name="z001a",
+            rental_type="Wohnung",
+            building=cls.buildings[1],
+            area=102,
+            height=3.2,
+            volume=302,
+            rooms=2,
+            min_occupancy=2,
+            nk=102,
+            rent_netto=1002,
+            share=10002,
         )
     )
 

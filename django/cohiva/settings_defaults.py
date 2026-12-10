@@ -627,10 +627,16 @@ FILER_IS_PUBLIC_DEFAULT = False
 
 ## Celery with redis
 CELERY_BROKER_URL = "redis://localhost:6379/0"
+# Efficiency: recycle workers periodically to prevent memory bloat from C-extensions
+CELERY_WORKER_MAX_TASKS_PER_CHILD = 1000
 # CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
 # CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {
 #   'global_keyprefix': 'cohiva_'
 # }
+## Safety: tasks are only removed from the queue *after* they succeed.
+## If a worker is killed mid-task, it will be redelivered to another worker.
+# CELERY_TASK_ACKS_LATE = True
+# CELERY_WORKER_PREFETCH_MULTIPLIER = 1   # don't prefetch tasks a dying worker can't finish
 
 ## Use redis as default cache
 CACHES = {
@@ -709,6 +715,8 @@ FINANCIAL_ACCOUNTING_BACKENDS = {
 }
 
 FINANCIAL_ACCOUNTS_BUILDING_BASED_DEFAULT = False
+## NOTE: Consider moving this configuration to InvoiceCategory and InvoiceCategoryItem entirely
+#        when refactoring those models (see COHIV-372 und COHIV-371).
 FINANCIAL_ACCOUNTS = {
     AccountKey.DEFAULT_DEBTOR: {
         "role": AccountRole.QR_DEBTOR,
@@ -849,48 +857,6 @@ FINANCIAL_ACCOUNTS = {
     AccountKey.INTEREST_DEPOSIT: {
         "name": "Zinsaufwand Depositenkasse",
         "account_code": "6940",
-    },
-    AccountKey.NK_VIRTUAL_1: {
-        "role": AccountRole.NK_VIRTUAL,
-        "virtual_id": -1,
-        "name": "Gästezimmer",
-        "account_code": "6700",
-        "building_based": FINANCIAL_ACCOUNTS_BUILDING_BASED_DEFAULT,
-    },
-    AccountKey.NK_VIRTUAL_2: {
-        "role": AccountRole.NK_VIRTUAL,
-        "virtual_id": -2,
-        "name": "Sitzungszimmer",
-        "account_code": "6720",
-        "building_based": FINANCIAL_ACCOUNTS_BUILDING_BASED_DEFAULT,
-    },
-    AccountKey.NK_VIRTUAL_3: {
-        "role": AccountRole.NK_VIRTUAL,
-        "virtual_id": -3,
-        "name": "Geschäftsstelle",
-        "account_code": "6500",
-        "building_based": FINANCIAL_ACCOUNTS_BUILDING_BASED_DEFAULT,
-    },
-    AccountKey.NK_VIRTUAL_4: {
-        "role": AccountRole.NK_VIRTUAL,
-        "virtual_id": -4,
-        "name": "Holliger",
-        "account_code": "4581",
-        "building_based": FINANCIAL_ACCOUNTS_BUILDING_BASED_DEFAULT,
-    },
-    AccountKey.NK_VIRTUAL_5: {
-        "role": AccountRole.NK_VIRTUAL,
-        "virtual_id": -5,
-        "name": "Allgemein",
-        "account_code": "4581",
-        "building_based": FINANCIAL_ACCOUNTS_BUILDING_BASED_DEFAULT,
-    },
-    AccountKey.NK_VIRTUAL_6: {
-        "role": AccountRole.NK_VIRTUAL,
-        "virtual_id": -6,
-        "name": "Leerstand",
-        "account_code": "4582",
-        "building_based": FINANCIAL_ACCOUNTS_BUILDING_BASED_DEFAULT,
     },
 }
 
@@ -1161,13 +1127,10 @@ COHIVA_ADMIN_NAVIGATION = [
                 "name": "Reparaturmeldungen",
             },
             {
-                "type": "tabgroup",
+                "type": "model",
+                "value": "report.Report",
+                "icon": "water_heater",
                 "name": "Nebenkostenabrechnung",
-                "items": [
-                    {"type": "model", "value": "report.Report", "icon": "water_heater"},
-                    {"type": "model", "value": "report.ReportInputData"},
-                    {"type": "model", "value": "report.ReportOutput"},
-                ],
             },
             {
                 "type": "subgroup",
@@ -1178,8 +1141,10 @@ COHIVA_ADMIN_NAVIGATION = [
                     {"type": "model", "value": "reservation.ReportType"},
                     {"type": "model", "value": "reservation.ReportPicture"},
                     {"type": "model", "value": "reservation.ReportLogEntry"},
-                    {"type": "model", "value": "report.ReportType"},
-                    {"type": "model", "value": "report.ReportInputField"},
+                    {"type": "model", "value": "geno.VirtualContract"},
+                    {"type": "model", "value": "report.ReportOutput"},
+                    {"type": "model", "value": "geno.RentalUnitWeight"},
+                    {"type": "model", "value": "geno.RentalUnitWeightType"},
                 ],
             },
         ],
@@ -1314,6 +1279,27 @@ COHIVA_ADMIN_NAVIGATION = [
                     {"type": "model", "value": "filer.FolderPermission"},
                     {"type": "model", "value": "filer.ThumbnailOption"},
                 ],
+            },
+        ],
+    },
+    {
+        "name": _("Einstellungen"),
+        "items": [
+            {
+                "name": _("Report-Konfiguration"),
+                "type": "model",
+                "value": "report.ReportConfiguration",
+                "icon": "subtitles_gear",
+            },
+            {
+                "type": "model",
+                "value": "geno.RentalUnitSectionWeights",
+                "icon": "subtitles_gear",
+            },
+            {
+                "type": "model",
+                "value": "geno.MonthlyWeights",
+                "icon": "subtitles_gear",
             },
         ],
     },

@@ -35,6 +35,7 @@ from cohiva.utils.settings import (
     get_default_formal_choice,
     get_default_mail_footer,
 )
+from finance.accounting import Account
 from geno.utils import (
     is_renting,
     nformat,
@@ -145,20 +146,23 @@ class GenoBase(models.Model):
     def get_object_actions(self):
         return []
 
-    def save_as_copy(self):
+    def save_as_copy(self, label_as_copy=True, commit=True):
         """
         Prepare and save the instance as a new copy.
 
-        If available, appends "[KOPIE]" to the name and clears the import identifier before saving the instance with a new primary key.
+        Options:
+        - `label_as_copy` (default=True): If available, appends "[KOPIE]" to the name.
+        - `commit` (default=True): Save the new object.
         """
-        if hasattr(self, "name") and isinstance(self.name, str):
+        if label_as_copy and hasattr(self, "name") and isinstance(self.name, str):
             self.name = "%s [KOPIE]" % self.name
         if hasattr(self, "import_id"):
             self.import_id = None
         self.pk = None
         self.id = None
         self._state.adding = True
-        self.save()
+        if commit:
+            self.save()
 
     def __str__(self):
         if hasattr(self, "name") and self.name:
@@ -677,13 +681,14 @@ class Address(GenoBase):
             },
         ]
 
-    def save_as_copy(self):
+    def save_as_copy(self, label_as_copy=True, commit=True):
         """
         Save the address as a new copy with a new random identifier and no linked user.
         """
         self.user = None
+        self.import_id = None
         self.random_id = uuid.uuid4()
-        super().save_as_copy()
+        super().save_as_copy(label_as_copy, commit)
 
     class Meta:
         unique_together = ["organization", "name", "first_name", "email"]
@@ -828,6 +833,23 @@ class Building(GenoBase):
             "When left emtpy, the default email will be used."
         ),
     )
+
+    @property
+    def full_name(self):
+        ret = self.name
+        if self.street_name and self.house_number:
+            address = "%s %s" % (self.street_name, self.house_number)
+        else:
+            address = self.street_name
+        if address and address != self.name:
+            ret += ", %s" % address
+        if self.city_zipcode and self.city_name:
+            ret += ", %s %s" % (self.city_zipcode, self.city_name)
+        elif self.city_name:
+            ret += ", %s" % self.city_name
+        if self.country and self.country != get_default_country_code():
+            ret += ", %s" % self.get_country_display()
+        return ret
 
     class Meta:
         ordering = ["name"]
@@ -1655,6 +1677,12 @@ RENTAL_UNIT_TYPES = (
     ("Gemeinschaft", "Gemeinschaftsräume/Diverses"),
     ("Parkplatz", "Parkplatz"),
 )
+RENTAL_UNIT_SECTION_CHOICES = (
+    ("auto", "Automatisch (aufgrund Typ)"),
+    ("wohnen", "Wohnen"),
+    ("gewerbe", "Gewerbe"),
+    ("lager", "Lager/Sonstiges"),
+)
 
 
 class RentalUnit(GenoBase):
@@ -1727,6 +1755,24 @@ class RentalUnit(GenoBase):
     )
     share = models.DecimalField(
         "Anteilskapital (Fr.)", max_digits=10, decimal_places=2, null=True, blank=True
+    )
+    virtual_contract = models.ForeignKey(
+        "VirtualContract",
+        verbose_name="Virtueller Vertrag",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        help_text=(
+            "Für Zuweisung von Kosten, wenn kein aktiver Vertrag besteht. Wenn nichts "
+            "ausgewählt, wird «Leerstand» verwendet."
+        ),
+    )
+    section = models.CharField(
+        "Bereichszuordnung",
+        max_length=50,
+        choices=RENTAL_UNIT_SECTION_CHOICES,
+        default="auto",
+        help_text="Für Ausnahmen kann hier statt «Automatisch» ein Bereich ausgewählt werden.",
     )
     note = models.CharField("Zusatzinfo", max_length=200, blank=True)
     active = models.BooleanField("Aktiv", default=True)
@@ -1850,6 +1896,173 @@ class RentalUnit(GenoBase):
         verbose_name = "Mietobjekt"
         verbose_name_plural = "Mietobjekte"
         ordering = ["building__name", "name"]
+
+
+class RentalUnitWeightType(GenoBase):
+    name = models.CharField("Bezeichnung", max_length=50)
+    building = models.ForeignKey(Building, verbose_name="Gebäude", on_delete=models.CASCADE)
+    active = models.BooleanField("Aktiv", default=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "Gewichtungsfaktor für Mietobjekte"
+        verbose_name_plural = "Gewichtungsfaktoren für Mietobjekte"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["name", "building"],
+                name="unique_rentalunitweighttype_name_per_building",
+            ),
+        ]
+
+
+class RentalUnitWeight(GenoBase):
+    name = models.ForeignKey(
+        RentalUnitWeightType, verbose_name="Gewichtungsfaktor", on_delete=models.CASCADE
+    )
+    rental_unit = models.ForeignKey(
+        "RentalUnit", verbose_name="Mietobjekt", on_delete=models.CASCADE
+    )
+    weight = models.DecimalField("Wert", max_digits=10, decimal_places=3, default=1.0)
+
+    class Meta:
+        ordering = ["rental_unit", "name"]
+        verbose_name = "Gewichtung für Mietobjekte"
+        verbose_name_plural = "Gewichtungen für Mietobjekte"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["name", "rental_unit"],
+                name="unique_rentalunitweight_per_type_and_unit",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name.name} {self.weight}"
+
+
+class RentalUnitSectionWeights(GenoBase):
+    name = models.CharField("Bezeichnung", max_length=50, unique=True)
+    weight_allgemein = models.DecimalField(
+        "Gewichtung für Bereich «Allgemein»", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_wohnen = models.DecimalField(
+        "Gewichtung für Bereich «Wohnen»", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_gewerbe = models.DecimalField(
+        "Gewichtung für Bereich «Gewerbe»", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_lager = models.DecimalField(
+        "Gewichtung für Bereich «Lager/Sonstiges»", max_digits=10, decimal_places=3, default=1.0
+    )
+    active = models.BooleanField("Aktiv", default=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Bereichs-Gewichtung für Mietobjekte"
+        verbose_name_plural = "Bereichts-Gewichtungen für Mietobjekte"
+
+    def get_values(self):
+        return {
+            "Allgemein": self.weight_allgemein,
+            "Wohnen": self.weight_wohnen,
+            "Gewerbe": self.weight_gewerbe,
+            "Lager": self.weight_lager,
+        }
+
+    @classmethod
+    def get_dict(cls):
+        weights = {}
+        for weight in cls.objects.filter(active=True):
+            weights[str(weight.id)] = weight.get_values()
+        return weights
+
+    @classmethod
+    def get_choices(cls):
+        choices = []
+        for weight in cls.objects.filter(active=True):
+            vals = []
+            for k, v in weight.get_values().items():
+                vals.append(f"{k}: {v}")
+            choices.append((str(weight.id), f"{weight.name}: " + ", ".join(vals)))
+        return choices
+
+
+class MonthlyWeights(GenoBase):
+    name = models.CharField("Bezeichnung", max_length=50, unique=True)
+    weight_01 = models.DecimalField(
+        "Gewichtung für Januar", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_02 = models.DecimalField(
+        "Gewichtung für Februar", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_03 = models.DecimalField(
+        "Gewichtung für März", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_04 = models.DecimalField(
+        "Gewichtung für April", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_05 = models.DecimalField(
+        "Gewichtung für Mai", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_06 = models.DecimalField(
+        "Gewichtung für Juni", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_07 = models.DecimalField(
+        "Gewichtung für Juli", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_08 = models.DecimalField(
+        "Gewichtung für August", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_09 = models.DecimalField(
+        "Gewichtung für September", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_10 = models.DecimalField(
+        "Gewichtung für Oktober", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_11 = models.DecimalField(
+        "Gewichtung für November", max_digits=10, decimal_places=3, default=1.0
+    )
+    weight_12 = models.DecimalField(
+        "Gewichtung für Dezember", max_digits=10, decimal_places=3, default=1.0
+    )
+    active = models.BooleanField("Aktiv", default=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Gewichtungsfaktor pro Monat"
+        verbose_name_plural = "Gewichtungsfaktoren pro Monat"
+
+    def get_values(self):
+        return {
+            1: self.weight_01,
+            2: self.weight_02,
+            3: self.weight_03,
+            4: self.weight_04,
+            5: self.weight_05,
+            6: self.weight_06,
+            7: self.weight_07,
+            8: self.weight_08,
+            9: self.weight_09,
+            10: self.weight_10,
+            11: self.weight_11,
+            12: self.weight_12,
+        }
+
+    @classmethod
+    def get_dict(cls):
+        weights = {}
+        for weight in cls.objects.filter(active=True):
+            weights[str(weight.id)] = weight.get_values()
+        return weights
+
+    @classmethod
+    def get_choices(cls):
+        choices = []
+        for weight in cls.objects.filter(active=True):
+            vals = []
+            for k, v in weight.get_values().items():
+                vals.append(f"{k}: {v}")
+            choices.append((str(weight.id), f"{weight.name}: " + ", ".join(vals)))
+        return choices
 
 
 class Contract(GenoBase):
@@ -2148,12 +2361,13 @@ class Contract(GenoBase):
                 )
         return actions
 
-    def save_as_copy(self):
+    def save_as_copy(self, label_as_copy=True, commit=True):
         """Create a copy of the contract while preserving its related contractors, children, and rental units."""
         old_contractors = self.contractors.all()
         old_children = self.children.all()
         old_rental_units = self.rental_units.all()
-        super().save_as_copy()
+        self.import_id = None
+        super().save_as_copy(label_as_copy, commit)
         self.contractors.set(old_contractors)
         self.children.set(old_children)
         self.rental_units.set(old_rental_units)
@@ -2161,7 +2375,7 @@ class Contract(GenoBase):
     class Meta:
         verbose_name = "Vertrag"
         verbose_name_plural = "Verträge"
-        ordering = ("date_end", "-date")
+        ordering = ("date_end", "-date", "id")
         permissions = (
             (
                 "rental_contracts",
@@ -2213,9 +2427,41 @@ class Contract(GenoBase):
             return select
 
 
+class VirtualContract(GenoBase):
+    name = models.CharField("Name", max_length=50)
+    description = models.CharField("Beschreibung", max_length=255, blank=True)
+    nk_account = models.CharField(
+        "Kontonummer in Buchhaltung für Nebenkosten", max_length=50, default="6700"
+    )
+    nk_account_building_based = models.BooleanField(
+        "Konto liegenschaftsabhängig",
+        default=False,
+        help_text="Liegenschafts-Postfix (bspw. 81) wird genutzt um Kontonummer zu bilden. Es resultiert bspw. 300081",
+    )
+    building_based_cost_center = models.BooleanField(
+        "Kostenstelle hinzufügen",
+        default=False,
+        help_text="Fügt Buchungen eine Kostenstelle hinzu, basierend auf dem Liegenschafts-Postfix.",
+    )
+    active = models.BooleanField("Aktiv", default=True)
+
+    class Meta:
+        verbose_name = "Virtueller Vertrag"
+        verbose_name_plural = "Virtuelle Verträge"
+
+    def get_account(self):
+        account = Account(
+            name=self.name,
+            prefix=self.nk_account,
+            building_based=self.nk_account_building_based,
+            building_based_cost_center=self.building_based_cost_center,
+        )
+        return account
+
+
 INVOICE_OBJECT_TYPE_CHOICES = (
-    ("Address", "Adresse"),
-    ("Contract", "Vertrag"),
+    ("Address", _("Address/Person")),
+    ("Contract", _("Contract")),
 )
 
 
@@ -2492,9 +2738,9 @@ class ContentTemplate(GenoBase):
         else:
             return None
 
-    def save_as_copy(self):
+    def save_as_copy(self, label_as_copy=True, commit=True):
         old_template_context = self.template_context.all()
-        super().save_as_copy()
+        super().save_as_copy(label_as_copy, commit)
         self.template_context.set(old_template_context)
 
     class Meta:

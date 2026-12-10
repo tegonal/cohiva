@@ -4,7 +4,7 @@ from celery import shared_task
 from django.conf import settings
 
 from .models import Report
-from .report_nk import main, regenerate_bill
+from .nk.generator import NkReportGenerator
 
 
 @shared_task
@@ -21,29 +21,31 @@ def test_task(failure=False):
 
 @shared_task
 def generate_nk_report(report_id, dry_run=True):
+    report = Report.objects.get(pk=report_id)
     try:
-        report = Report.objects.get(pk=report_id)
-        log = main(report, dry_run)
+        report_generator = NkReportGenerator(report, dry_run, settings.SMEDIA_ROOT)
+        report_generator.generate()
         if dry_run:
             report.state = "generated_dryrun"
         else:
             report.state = "generated"
-        report.state_info = log
+        report.state_info = report_generator.get_status_message()
         report.save()
     except Exception as e:
         report.state = "invalid"
-        report.state_info = f"Fehler beim erstellen des Reports: {e.__class__.__name__}: {e}"
+        report.state_info = f"Fehler beim Erstellen des Reports: {e.__class__.__name__}: {e}"
         report.save()
         if settings.DEBUG:
             raise
 
 
 @shared_task
-def regenerate_nk_output(output_type, report_id, item_id):
+def regenerate_nk_output(output_type: str, report_id: int, regeneration_data: dict):
     try:
         report = Report.objects.get(pk=report_id)
+        report_generator = NkReportGenerator(report, False, settings.SMEDIA_ROOT)
         if output_type == "contract_bill":
-            regenerate_bill(report, item_id)
+            report_generator.regenerate_bill(regeneration_data)
     except Exception:
         if settings.DEBUG:
             raise
