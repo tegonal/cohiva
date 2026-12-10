@@ -18,51 +18,36 @@ if ! [[ -v scriptsDir ]]; then
 	readonly scriptsDir
 fi
 source "$scriptsDir/dirs.source.sh"
-
-if ! [[ -v projectDir ]]; then
-	projectDir="$(realpath "$scriptsDir/../")"
-	readonly projectDir
-fi
-
-if ! [[ -v dir_of_tegonal_scripts ]]; then
-	dir_of_tegonal_scripts="$scriptsDir/../lib/tegonal-scripts/src"
-	source "$dir_of_tegonal_scripts/setup_tegonal_scripts.sh" "$dir_of_tegonal_scripts"
-fi
 sourceOnce "$dir_of_github_commons/gt/pull-hook-functions.sh"
 sourceOnce "$dir_of_tegonal_scripts/releasing/release-template.sh"
+sourceOnce "$dir_of_tegonal_scripts/releasing/update-ref-in-repo-urls.sh"
 sourceOnce "$scriptsDir/before-pr.sh"
 sourceOnce "$scriptsDir/prepare-next-dev-cycle.sh"
 
 function release() {
-	local prepareOnlyParamPatternLong
-	source "$dir_of_tegonal_scripts/releasing/common-constants.source.sh" || die "could not source common-constants.source.sh"
+	source "$dir_of_tegonal_scripts/releasing/params/release.params.source.sh" || traceAndDie "could not source release.params.source.sh"
+	source "$dir_of_tegonal_scripts/releasing/params/release.params-definition.source.sh" || traceAndDie "could not source release.params-definition.source.sh"
+	parseArguments releaseParams "" "$COHIVA_VERSION" "$@" || return $?
+	source "$dir_of_tegonal_scripts/releasing/params/release.default-args.source.sh" || die "could not source release.default-args.source.sh"
+	exitIfNotAllArgumentsSet releaseParams "" "$COHIVA_VERSION"
 
-	# shellcheck disable=SC2034   # they seem unused but are necessary in order that parseArguments doesn't create global readonly vars
-	local version prepareOnly
-	# shellcheck disable=SC2034   # they seem unused but are necessary in order that parseArguments doesn't create global readonly vars
-	local branch nextVersion
-	# shellcheck disable=SC2034   # is passed by name to parseArguments
-	local -ra params=(
-		version "$versionParamPattern" "$versionParamDocu"
-		branch "$branchParamPattern" "$branchParamDocu"
-		nextVersion "$nextVersionParamPattern" "$nextVersionParamDocu"
-		prepareOnly "$prepareOnlyParamPattern" "$prepareOnlyParamDocu"
-	)
-	parseArguments params "" "$COHIVA_VERSION" "$@"
-	# we don't check if all args are set (and neither set default values) as we currently don't use
-	# any param in here but just delegate to releaseTemplate.
+	local -a releaseTemplateArgs
+	addLocalVarMatchingParamNamesToArgs releaseTemplateParams releaseTemplateArgs
 
 	function release_afterVersionHook() {
-		local version projectsRootDir additionalPattern
-		parseArguments afterVersionHookParams "" "$COHIVA_VERSION" "$@"
+		source "$dir_of_tegonal_scripts/releasing/params/after-version-update-hook.params.source.sh" || traceAndDie "could not source after-version-update-hook.params.source.sh"
+		source "$dir_of_tegonal_scripts/releasing/params/after-version-update-hook.params-definition.source.sh" || traceAndDie "could not source after-version-update-hook.params-definition.source.sh"
+		parseArguments afterVersionHookParams "" "$COHIVA_VERSION" "$@" || return $?
+		exitIfNotAllArgumentsSet afterVersionHookParams "" "$COHIVA_VERSION"
 
 		local -r githubUrl="https://github.com/tegonal/cohiva"
 		replaceTagInPullRequestTemplate "$projectsRootDir/.github/PULL_REQUEST_TEMPLATE.md" "$githubUrl" "$version" || die "could not fill the placeholders in PULL_REQUEST_TEMPLATE.md"
 
 		local -r versionWithoutLeadingV="${version:1}"
 
-		find ./ -name "*.md" | xargs perl -0777 -i \
-			-pe "s@(https://github.com/tegonal/cohiva/(?:tree|blob)/)$branch@\${1}$version@g;"
+		find ./ -type d -name node_modules -prune -o -type f -name "*.md" -print0 | while read -r -d $'\0' md; do
+			updateRefInRepoUrls --repo-url "$githubUrl" --from-ref "$branch" --to-ref "$version" --file "$md" || die "could not update ref in repo urls for %s" "$md"
+		done || return $?
 
 		perl -0777 -i \
 			-pe "s@(__version__ = )\"[^\"]+\"@\${1}\"$versionWithoutLeadingV\"@g;" \
@@ -80,11 +65,11 @@ function release() {
 	local -r additionalPattern="(COHIVA_(?:LATEST_)?VERSION=['\"])[^'\"]+(['\"])"
 
 	releaseTemplate \
-		--project-dir "$projectDir" \
-		--pattern "$additionalPattern" \
-		"$@" \
-		--after-version-update-hook release_afterVersionHook \
-		--release-hook release_releaseHook
+			"${releaseTemplateArgs[@]}" \
+			"$projectsRootDirParamPatternLong" "$projectDir" \
+			"$additionalPatternParamPatternLong" "$additionalPattern" \
+			"$afterVersionUpdateHookParamPatternLong" release_afterVersionHook \
+			"$releaseHookParamPatternLong" release_releaseHook
 }
 
 ${__SOURCED__:+return}
