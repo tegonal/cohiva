@@ -6,7 +6,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #
 #######  Description  #############
 #
@@ -55,7 +55,7 @@ function updateBashDocumentation() {
 	parseFnArgs params "$@" || return $?
 
 	local snippet pathWithoutExtension
-	pathWithoutExtension=${script::-3} || die "could not determine path without extension for script %s and %id" "$script" "$id"
+	pathWithoutExtension=${script::-3} || die "could not determine path without extension for script %s and %s" "$script" "$id"
 	snippet=$(cat "${pathWithoutExtension}.doc.sh") || die "could not cat %s" "${pathWithoutExtension}.doc.sh"
 
 	local bashDocumentation markdownSnippet

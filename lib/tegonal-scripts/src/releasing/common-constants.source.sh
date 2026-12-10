@@ -7,7 +7,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under European Union Public License 1.2
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 #  constants intended to be sourced into a function
@@ -20,7 +20,7 @@ local -r versionParamPatternLong='-v'
 local -r versionParamPattern="$versionParamPatternLong"
 local -r versionParamDocu='The version to release in the format vX.Y.Z(-RC...)'
 
-local -r keyParamPatternLong='key'
+local -r keyParamPatternLong='--key'
 local -r keyParamPattern="-k|$keyParamPatternLong"
 local -r keyParamDocu='The GPG private key which shall be used to sign the files'
 

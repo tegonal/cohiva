@@ -5,7 +5,7 @@
 #  / __/ -_) _ `/ _ \/ _ \/ _ `/ /        It is licensed under Apache License 2.0
 #  \__/\__/\_, /\___/_//_/\_,_/_/         Please report bugs and contribute back your improvements
 #         /___/
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #
 #######  Description  #############
 #
@@ -125,7 +125,7 @@ function elapsedSecondsBasedOnTimestampInMs() {
 		die "looks like the given start timestamp was not in milliseconds, should have length 13 but was %s -- consider using timestampInMs -- following the given startTimestampInMs: %s" " ${#startTimestampInMs}" "$startTimestampInMs"
 	fi
 
-	local endTimestampInMs
+	local endTimestampInMs elapsedInMs
 	endTimestampInMs="$(timestampInMs)"
 	elapsedInMs="$((endTimestampInMs - startTimestampInMs))"
 	formatMsToSeconds "$elapsedInMs"

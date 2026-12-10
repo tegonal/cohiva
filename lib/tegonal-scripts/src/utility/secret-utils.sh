@@ -5,7 +5,7 @@
 #  / __/ -_) _ `/ _ \/ _ \/ _ `/ /        It is licensed under Apache License 2.0
 #  \__/\__/\_, /\___/_//_/\_,_/_/         Please report bugs and contribute back your improvements
 #         /___/
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #
 #######  Description  #############
 #
@@ -145,7 +145,7 @@ function promptForSecret() {
 			promptForSecret_password+="$promptForSecret_char"
 			printf "*"
 		fi
-	done
+	done || return $?
 	stty echo
 
 	printf "\n"

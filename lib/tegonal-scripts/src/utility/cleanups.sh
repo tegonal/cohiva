@@ -7,7 +7,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under Apache License 2.0
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v5.3.1
+#                                         Version: v6.0.0
 #######  Description  #############
 #
 #  Functions which help in doing cleanup in e.g. scripts/cleanup-on-push-to-main.sh
@@ -63,5 +63,5 @@ function removeUnusedSignatures() {
 				logInfo "remove unused signature \033[0;36m%s\033[0m as the corresponding file does no longer exist" "$sigFile"
 				rm "$sigFile"
 			fi
-		done
+		done || return $?
 }
