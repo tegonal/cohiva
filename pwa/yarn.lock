@@ -806,6 +806,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@intlify/devtools-types@npm:11.4.25":
+  version: 11.4.25
+  resolution: "@intlify/devtools-types@npm:11.4.25"
+  dependencies:
+    "@intlify/core-base": "npm:11.4.25"
+    "@intlify/shared": "npm:11.4.25"
+  checksum: 10c0/9042e102dc4c0d8d9c4356112dc60fc94e424ed9768181e2ad01eabf2953018ced0d009c6485be5b2d6133a74302e7a2f74150b6f1615426c16e62b492d2cded
+  languageName: node
+  linkType: hard
+
 "@intlify/message-compiler@npm:11.4.18, @intlify/message-compiler@npm:~11.4.15":
   version: 11.4.18
   resolution: "@intlify/message-compiler@npm:11.4.18"
@@ -6467,16 +6477,16 @@ __metadata:
   linkType: hard
 
 "vue-i18n@npm:^11.4.18":
-  version: 11.4.18
-  resolution: "vue-i18n@npm:11.4.18"
+  version: 11.4.25
+  resolution: "vue-i18n@npm:11.4.25"
   dependencies:
-    "@intlify/core-base": "npm:11.4.18"
-    "@intlify/devtools-types": "npm:11.4.18"
-    "@intlify/shared": "npm:11.4.18"
+    "@intlify/core-base": "npm:11.4.25"
+    "@intlify/devtools-types": "npm:11.4.25"
+    "@intlify/shared": "npm:11.4.25"
     "@vue/devtools-api": "npm:^6.5.0"
   peerDependencies:
     vue: ^3.0.0
-  checksum: 10c0/9210dcb5217d75c983301ae47888c7e9c31285c76703104088b154d7f1ad917a7d7191d06e992cd79fb3a3db726aeef97566fd22b635939dceef3e1303de70db
+  checksum: 10c0/2c1f997794e2f4fd6c5a447ac05ed3dfbbeed623e82784cee709f994f5aed4bbed8aff7572e5811ab54dd60f21f51ae0c5eeba725d4f19cb898c061ef46928a7
   languageName: node
   linkType: hard
 
