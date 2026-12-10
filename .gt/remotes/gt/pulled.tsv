@@ -1,3 +1,3 @@
 #@ Version: 1.4.0
 tag	file	relativeTarget	tagFilter	hasPlaceholder	excludeFilesMatching	sha512
-v3.1.0	.github/workflows/gt-update.yml	../.github/workflows/gt-update.yml	.*	true	^$	2c283d74a3d3975756496cc219ebd019d1bfaf8c927f0a94cf803e0804ce849b821a6daa4ba4826e27409e5776772c578310099f0536bacfae0163f6caecea3b
+v3.2.0	.github/workflows/gt-update.yml	../.github/workflows/gt-update.yml	.*	true	^$	43befeaf83a5405fd8eb548fde8536b783b8cbfa80ffb6461aa3eaa0386b90b4b1889cdfcecb0edc4b6ce4613d205a57425073c24055fb297e330948c8b45286

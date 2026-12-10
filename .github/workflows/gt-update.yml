@@ -5,7 +5,7 @@
 #  \__/\__/\_, /\___/_//_/\_,_/_/         It is licensed under European Union Public License v. 1.2
 #         /___/                           Please report bugs and contribute back your improvements
 #
-#                                         Version: v3.1.0
+#                                         Version: v3.2.0
 ###################################
 name: "gt update"
 
@@ -135,7 +135,13 @@ jobs:
           set -euo pipefail
           git status
           gitStatus=$(git status --porcelain)
-          (if [[ $gitStatus != "" ]]; then echo "has_changes=1"; else echo "has_changes=0"; fi) >> $GITHUB_OUTPUT
+          if [[ $gitStatus != "" ]]; then
+            printf "has changes:\n%s" "$gitStatus"
+            echo "has_changes=1" >> $GITHUB_OUTPUT
+          else
+            echo "has no changes"
+            echo "has_changes=0" >> $GITHUB_OUTPUT
+          fi
       - id: determine_versions
         name: determine versions
         if: ${{ steps.has_changes.outputs.has_changes == 1 }}
@@ -176,7 +182,7 @@ jobs:
             fi
           fi
 
-          if [[ "$isMigration" == false ]]; then
+          if [[ -n $changedFiles ]] && [[ "$isMigration" == false ]]; then
             # entries present now but not in HEAD, reduced to their tag (grep exits 1 on no match, hence || true)
             mapfile -t newTags < <(
               { grep -vxFf <(printf '%s\n' "$oldEntries") <<<"$newEntries" || true; } |
