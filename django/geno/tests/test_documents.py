@@ -17,6 +17,7 @@ from geno.models import (
     GenericAttribute,
     Invoice,
     InvoiceCategory,
+    Member,
     MemberAttribute,
     MemberAttributeType,
     Share,
@@ -224,6 +225,7 @@ class DocumentContextTests(GenoAdminTestCase):
         self.assertEqual(context["date"], "01.01.2000")
         self.assertEqual(context["payment_date"], "02.01.2000")
         self.assertEqual(context["datum_zahlung"], "02.01.2000")  # legacy variable
+        self.assertFalse(context["is_first_share"])
 
     def test_get_context_data_for_share_without_payment_date(self):
         share = Share.objects.create(
@@ -239,6 +241,23 @@ class DocumentContextTests(GenoAdminTestCase):
         self.assertEqual(context["date"], "01.01.2000")
         self.assertEqual(context["payment_date"], "")
         self.assertEqual(context["datum_zahlung"], "")  # legacy variable
+        self.assertFalse(context["is_first_share"])
+
+    def test_get_context_data_for_first_share_of_member(self):
+        address = Address.objects.create(name="Member", first_name="New")
+        _member = Member.objects.create(name=address, date_join=datetime.date(2000, 1, 1))
+        share = Share.objects.create(
+            name=address,
+            value=Decimal("100.00"),
+            quantity=1,
+            share_type=self.sharetypes[0],  # Anteilschein
+            payment_date=datetime.date(2000, 1, 2),
+        )
+        ret = get_context_data("shareconfirm", share.id, {})
+        context = ret["context"]
+        self.assertTrue(context["is_first_share"])
+        self.assertEqual(context["datum_eintritt"], "01.01.2000")
+        self.assertEqual(context["betreff"], "Bestätigung Anteilscheine/Mitgliedschaft")
 
 
 class DocumentFormFilterTest(GenoAdminTestCase):
