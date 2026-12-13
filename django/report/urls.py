@@ -39,4 +39,9 @@ urlpatterns = [
         report_views.generate_report,
         name="report-generate_dryrun",
     ),
+    path(
+        "download_contract_factor_template/<int:report_id>/",
+        report_views.DownloadContractFactorTemplateView.as_view(),
+        name="report-download-contract-factor-template",
+    ),
 ]

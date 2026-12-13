@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING
 
 from geno.utils import nformat
 
+from ..measurement_data import NkMeasurementDataContractFactors
 from ..section import NkSection
 from .base import NkCost, NkCostValueType
 
@@ -192,3 +193,226 @@ class NkPerRentalUnitCost(NkCost):
         self.fee_per_unit = data.get("fee_per_unit")
         self.fee_per_person = data.get("fee_per_person")
         self.fixed_fees = data.get("fixed_fees")
+
+
+class NkTotalCostContractFactor(NkTotalCost):
+    """Total costs distributed according to contract factors from a CSV file.
+
+    Instead of using object weights (area, volume, etc.), the usage weights
+    are read from a CSV file that specifies a factor for each rental unit and
+    contract period. The factor is prorated per month based on the number of
+    days in the month relative to the total period length.
+    """
+
+    cost_type_id = "total_contract_factor"
+
+    def __init__(self, report_generator: "NkReportGenerator", cost_config: dict):
+        # Prevent parent from setting up area/volume usage
+        config_copy = dict(cost_config)
+        config_copy["object_weights"] = "contract_factor"
+        super().__init__(report_generator, config_copy)
+        self.rental_unit_usage = "contract_factor"
+        measurements_config = cost_config.get("measurement_data")
+        if measurements_config:
+            self.measurement_data = NkMeasurementDataContractFactors(
+                report_generator, measurements_config
+            )
+        else:
+            self.measurement_data = None
+
+    def load_input_data(self):
+        if self.measurement_data:
+            self.measurement_data.load()
+            for warning in self.measurement_data.warnings:
+                self.generator.add_warning(warning[0], warning[1])
+            self._validate_all_rental_units_have_data()
+        super().load_input_data()
+
+    def split_costs(self):
+        """Split costs by weights, but do not split USAGE since it IS the weight."""
+        self._calculate_weights()
+        self._split_cost(NkCostValueType.COST, NkCostValueType.WEIGHT)
+
+    def _validate_all_rental_units_have_data(self):
+        if not self.measurement_data:
+            return
+        for ru in self.generator.rental_units:
+            if ru.is_virtual:
+                continue
+            if ru.id not in self.measurement_data.data:
+                raise ValueError(
+                    f"No contract factor data for rental unit {ru.name} (ID: {ru.id})"
+                )
+
+    def get_rental_unit_weights(self, ru):
+        """Return monthly weights derived from contract factors."""
+        if ru.is_virtual:
+            return self.generator.num_months * [0.0]
+        if not self.measurement_data:
+            return self.generator.num_months * [0.0]
+        return self._compute_monthly_weights(ru)
+
+    def _compute_monthly_weights(self, ru):
+        weights = []
+        for month in range(self.generator.num_months):
+            period = self.measurement_data.get_period_for_month(ru.id, month)
+            if period is None:
+                raise ValueError(
+                    f"No factor found for rental unit {ru.id} in month {month}"
+                )
+
+            factor = period["factor"]
+            date_range = self.generator.dates[month]
+            month_start = date_range["start"]
+            month_end = date_range["end"]
+            period_start = period["date_from"]
+            period_end = period["date_to"]
+
+            days_in_month = (month_end - month_start).days + 1
+            days_in_period = (period_end - period_start).days + 1
+
+            weight = factor / days_in_period * days_in_month
+            weights.append(weight)
+        return weights
+
+    def to_json(self):
+        data = super().to_json()
+        data["measurement_data"] = {
+            "file": self.measurement_data.file if self.measurement_data else None,
+            "headers": self.measurement_data.headers if self.measurement_data else {},
+        }
+        return data
+
+    def _from_json(self, data):
+        super()._from_json(data)
+        measurement_data = data.get("measurement_data", {})
+        self.measurement_data = None
+        if measurement_data.get("file"):
+            self.measurement_data = NkMeasurementDataContractFactors(
+                self.generator, measurement_data
+            )
+
+    @staticmethod
+    def generate_csv_template(generator, cost_names):
+        """Generate a CSV template for contract factor input.
+
+        Returns a CSV string with one row per rental unit and contract period.
+        """
+        import csv
+        import io
+
+        output = io.StringIO()
+        writer = csv.writer(output, delimiter=";", lineterminator="\n")
+
+        # Header
+        header = [
+            "Liegenschaft",
+            "Mietobjekt ID",
+            "Mietobjekt Bezeichnung",
+            "Vertrag ID",
+            "Mietparteien",
+            "Datum von",
+            "Datum bis",
+        ]
+        for cost_name in cost_names:
+            header.append(cost_name)
+        writer.writerow(header)
+
+        # Data rows
+        from geno.models import Contract as GenoContract
+
+        for ru in generator.rental_units:
+            if ru.is_virtual:
+                continue
+
+            periods = _get_contract_periods_for_rental_unit(generator, ru)
+            for period in periods:
+                contract_id = period["contract_id"]
+                if contract_id == 0:
+                    parties = "LEERSTAND"
+                else:
+                    try:
+                        geno_contract = GenoContract.objects.get(id=contract_id)
+                        parties = str(geno_contract)
+                    except GenoContract.DoesNotExist:
+                        parties = "LEERSTAND"
+
+                row = [
+                    generator.building.name if generator.building else "",
+                    ru.id,
+                    ru.label or ru.name,
+                    contract_id,
+                    parties,
+                    period["date_from"].strftime("%d.%m.%Y"),
+                    period["date_to"].strftime("%d.%m.%Y"),
+                ]
+                # Empty factor columns
+                for _cost_name in cost_names:
+                    row.append("")
+                writer.writerow(row)
+
+        # Warning note
+        writer.writerow([])
+        writer.writerow(
+            [
+                "ACHTUNG: Es dürfen nur die Spalten mit den Anteilen verändert werden! "
+                "Andere Änderungen wie z.B. die Daten müssen in Cohiva gemacht werden."
+            ]
+        )
+
+        return output.getvalue()
+
+
+def _get_contract_by_id(generator, contract_id):
+    for contract in generator.contracts:
+        if contract.id == contract_id:
+            return contract
+    return None
+
+
+def _get_contract_periods_for_rental_unit(generator, ru):
+    """Determine contract periods for a rental unit within the billing period.
+
+    Returns a list of dicts with keys: contract_id, date_from, date_to.
+    For vacant periods (virtual contracts), contract_id is 0.
+    """
+    periods = []
+    if not generator.dates:
+        return periods
+
+    current_contract_id = None
+    period_start = None
+
+    for month_index, date_range in enumerate(generator.dates):
+        assigned_contract = ru.get_assigned_contract_for_month(month_index)
+        if assigned_contract and assigned_contract.is_virtual:
+            contract_id = 0
+        else:
+            contract_id = assigned_contract.id if assigned_contract else 0
+
+        if contract_id != current_contract_id:
+            # Finish previous period
+            if current_contract_id is not None:
+                prev_date_range = generator.dates[month_index - 1]
+                periods.append(
+                    {
+                        "contract_id": current_contract_id,
+                        "date_from": period_start,
+                        "date_to": prev_date_range["end"],
+                    }
+                )
+            # Start new period
+            current_contract_id = contract_id
+            period_start = date_range["start"]
+
+    # Finish last period
+    if current_contract_id is not None:
+        periods.append(
+            {
+                "contract_id": current_contract_id,
+                "date_from": period_start,
+                "date_to": generator.dates[-1]["end"],
+            }
+        )
+
+    return periods

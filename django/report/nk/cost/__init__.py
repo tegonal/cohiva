@@ -1,6 +1,12 @@
 from .base import NkCost, NkCostValueType
 from .fees import NkAdminFeeCost
-from .general import NkMonthlyCost, NkPerRentalUnitCost, NkTotalCost, NkTotalEnergyCost
+from .general import (
+    NkMonthlyCost,
+    NkPerRentalUnitCost,
+    NkTotalCost,
+    NkTotalCostContractFactor,
+    NkTotalEnergyCost,
+)
 from .vewa import NkCostVEWA
 from .zev import NkCostZEVStromallmend
 
@@ -10,6 +16,7 @@ __all__ = [
     "NkCostValueType",
     "NkPerRentalUnitCost",
     "NkTotalCost",
+    "NkTotalCostContractFactor",
     "NkMonthlyCost",
     "NkTotalEnergyCost",
     "NkCostZEVStromallmend",
