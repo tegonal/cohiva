@@ -185,7 +185,20 @@ class Report(GenoBase):
                     "icon": "delete",
                 }
             )
+        if self._has_total_contract_factor_costs():
+            actions.append(
+                {
+                    "path": f"/report/download_contract_factor_template/{self.pk}/",
+                    "title": "CSV-Vorlage für Vertragsfaktoren herunterladen",
+                    "icon": "download",
+                }
+            )
         return actions
+
+    def _has_total_contract_factor_costs(self):
+        return ReportItem.objects.filter(
+            report=self, item_category="TotalContractFactor"
+        ).exists()
 
     def save_as_copy(self, label_as_copy=True, commit=True):
         self.task_id = None

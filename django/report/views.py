@@ -8,6 +8,7 @@ from django.http import FileResponse, HttpResponse, HttpResponseRedirect
 from django.http.request import QueryDict
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
+from django.views import View
 from django.views.generic.detail import BaseDetailView
 from django.views.generic.list import ListView
 
@@ -17,6 +18,9 @@ from cohiva.views.generic import ZipDownloadView
 from .admin import ReportOutputAdmin
 from .forms import ReportConfigForm
 from .models import Report, ReportOutput
+from .nk.cost import NkTotalCostContractFactor
+from .nk.cost_config import CostConfig
+from .nk.generator import NkReportGenerator
 from .tasks import generate_nk_report, regenerate_nk_output, test_task
 
 
@@ -215,3 +219,43 @@ def regenerate_output(request, report_id, output_id):
         request, f"Das erneute Erstellen von «{output.name}» wurde gestartet [{res.id}]."
     )
     return HttpResponseRedirect(f"/report/output/{report_id}/")
+
+
+class DownloadContractFactorTemplateView(ReportViewMixin, View):
+    """Download a CSV template for contract factor input."""
+
+    permission_required = "report.report_read"
+
+    def get(self, request, *args, **kwargs):
+        if not self.report:
+            messages.error(request, "Report nicht gefunden.")
+            return HttpResponseRedirect("/admin/report/report/")
+
+        # Get cost names from report configuration
+        cost_names = []
+        for item in self.report.get_report_config():
+            if isinstance(item.item_config, CostConfig):
+                if item.item_config.cost_class == NkTotalCostContractFactor:
+                    cost_names.append(item.item_config.config.get("name", "Factor"))
+
+        if not cost_names:
+            messages.error(request, "Keine Vertragsfaktor-Kosten konfiguriert.")
+            return HttpResponseRedirect(f"/admin/report/report/{self.report.id}/change/")
+
+        # Load generator state (rental units and contracts only)
+        generator = NkReportGenerator(self.report, True, output_root="/tmp/")
+        generator.load_rental_units()
+        generator.load_contracts()
+        generator.assign_rental_unit_months_to_contracts()
+
+        # Generate CSV template
+        csv_content = NkTotalCostContractFactor.generate_csv_template(generator, cost_names)
+
+        # Return as download
+        response = HttpResponse(
+            csv_content.encode("utf-8-sig"), content_type="text/csv; charset=utf-8-sig"
+        )
+        response["Content-Disposition"] = (
+            f'attachment; filename="contract_factors_{self.report.id}.csv"'
+        )
+        return response

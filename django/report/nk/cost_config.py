@@ -16,11 +16,13 @@ from report.nk.cost import (
     NkCostZEVStromallmend,
     NkPerRentalUnitCost,
     NkTotalCost,
+    NkTotalCostContractFactor,
 )
 from report.nk.cost.vewa import VEWA_CATEGORY_DESCRIPTIONS, NkCostVEWACategories
 from report.nk.measurement_data import (
     NkMeasurementDataAnnual,
     NkMeasurementDataBase,
+    NkMeasurementDataContractFactors,
     NkMeasurementDataEgon,
     NkMeasurementDataMonthlyCSVFile,
 )
@@ -254,6 +256,37 @@ class NkPerRentalUnitCostConfig(CostConfig):
             name = field.name.name
             if name in ("fee_per_unit", "fee_per_person", "fixed_fees"):
                 config[name] = field.get_value()
+
+
+@dataclass
+class NkTotalCostContractFactorConfig(CostConfig):
+    unit_field_headers = NkMeasurementDataContractFactors.field_headers
+
+    @classmethod
+    def get_fields(cls):
+        return (
+            super().get_fields()
+            + [
+                CostConfigField(
+                    "Betrag",
+                    CostConfigFieldTypes.FLOAT,
+                    verbose_name="Gesamtkosten CHF",
+                    show=True,
+                ),
+            ]
+            + NkMeasurementDataContractFactors.get_config_fields(
+                cls.unit_field_name, headers=cls.unit_field_headers
+            )
+        )
+
+    @classmethod
+    def store_fields_in_config(cls, fields: "list[ReportInputData]", config: dict):
+        """Store field data in the config structure. Single value fields are stored by the super
+        class, here we just store the measurement substructure."""
+        super().store_fields_in_config(fields, config)
+        config["measurement_data"] = NkMeasurementDataContractFactors.get_config(
+            fields, cls.unit_field_name, headers=cls.unit_field_headers
+        )
 
 
 class NkAdminFeeCostConfig(CostConfig):
@@ -507,6 +540,13 @@ def get_report_item_config() -> Iterator[CostConfig | BaseSettingsConfig]:
             "class": NkTotalCost,
             "config": NkTotalCostConfig,
             "order": 10,
+        },
+        {
+            "name": "TotalContractFactor",
+            "bezeichnung": "Gesamtkosten mit Verteilung nach Anteilen pro Mietvertrag",
+            "class": NkTotalCostContractFactor,
+            "config": NkTotalCostContractFactorConfig,
+            "order": 11,
         },
         {
             "name": "VEWA-Annual",

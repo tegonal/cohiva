@@ -274,6 +274,165 @@ class NkMeasurementDataMonthlyCSVFile(NkMeasurementDataMonthly, NkMeasurementDat
         return config
 
 
+class NkMeasurementDataContractFactors(NkMeasurementDataCSVFile):
+    """Contract factor data read from a CSV file.
+
+    The CSV file contains one row per rental unit and contract period,
+    with columns for rental unit ID, contract ID, period start/end dates,
+    and a factor value. Periods must not overlap and must cover the full
+    billing period without gaps.
+    """
+
+    field_headers = ["rental_unit", "contract_id", "date_from", "date_to", "factor"]
+
+    def __init__(self, report_generator, measurements_config):
+        super().__init__(report_generator, measurements_config)
+        self.dates = report_generator.dates
+        self.num_months = report_generator.num_months
+        self.period_start = self.dates[0]["start"]
+        self.period_end = self.dates[-1]["end"]
+
+    def load(self):
+        with open(self.file) as csvfile:
+            data = self._read_csv_data(csvfile)
+            self._validate_and_store_data(data)
+
+    def _validate_and_store_data(self, data):
+        ru_periods = {}
+        for row in data:
+            ru_id = int(row["rental_unit"])
+            if ru_id not in ru_periods:
+                ru_periods[ru_id] = []
+            ru_periods[ru_id].append(
+                {
+                    "contract_id": int(row["contract_id"]),
+                    "date_from": self._parse_date(row["date_from"]),
+                    "date_to": self._parse_date(row["date_to"]),
+                    "factor": float(row["factor"]),
+                }
+            )
+
+        for ru_id, periods in ru_periods.items():
+            self._validate_periods(ru_id, periods)
+            self.data[ru_id] = periods
+
+    def _validate_periods(self, ru_id, periods):
+        periods.sort(key=lambda p: p["date_from"])
+
+        expected_start = self.period_start
+        for period in periods:
+            if period["date_from"] != expected_start:
+                raise ValueError(
+                    _(
+                        "Gap or unexpected start date in periods for rental unit {ru_id}: "
+                        "expected {expected}, got {actual}"
+                    ).format(
+                        ru_id=ru_id,
+                        expected=expected_start.strftime("%d.%m.%Y"),
+                        actual=period["date_from"].strftime("%d.%m.%Y"),
+                    )
+                )
+            if period["date_to"] < period["date_from"]:
+                raise ValueError(
+                    _(
+                        "Invalid period (end before start) for rental unit {ru_id}: "
+                        "{date_from} - {date_to}"
+                    ).format(
+                        ru_id=ru_id,
+                        date_from=period["date_from"].strftime("%d.%m.%Y"),
+                        date_to=period["date_to"].strftime("%d.%m.%Y"),
+                    )
+                )
+            expected_start = period["date_to"] + datetime.timedelta(days=1)
+
+        last_period_end = periods[-1]["date_to"] if periods else None
+        if last_period_end != self.period_end:
+            raise ValueError(
+                _(
+                    "Periods do not cover full billing period for rental unit {ru_id}: "
+                    "ends on {actual}, expected {expected}"
+                ).format(
+                    ru_id=ru_id,
+                    actual=last_period_end.strftime("%d.%m.%Y") if last_period_end else "none",
+                    expected=self.period_end.strftime("%d.%m.%Y"),
+                )
+            )
+
+    def get_factor_for_month(self, ru_id, month_index):
+        date_range = self.dates[month_index]
+        month_start = date_range["start"]
+        month_end = date_range["end"]
+        for period in self.data.get(ru_id, []):
+            if period["date_from"] <= month_start and period["date_to"] >= month_end:
+                return period["factor"]
+        return None
+
+    def get_period_for_month(self, ru_id, month_index):
+        date_range = self.dates[month_index]
+        month_start = date_range["start"]
+        month_end = date_range["end"]
+        for period in self.data.get(ru_id, []):
+            if period["date_from"] <= month_start and period["date_to"] >= month_end:
+                return period
+        return None
+
+    @classmethod
+    def get_config_fields(cls, name: str, headers: list[str] | None = None):
+        from report.nk.cost_config import CostConfigFieldTypes
+
+        if headers is None:
+            headers = cls.field_headers
+        fields = [
+            cls._create_config_field(
+                f"{name}_file",
+                CostConfigFieldTypes.FILE,
+                verbose_name=f"CSV-Datei für {name}",
+                show=True,
+            ),
+        ]
+        for field in headers:
+            fields.append(
+                cls._create_config_field(
+                    f"{name}_file_headers_{field}",
+                    CostConfigFieldTypes.STRING,
+                    verbose_name=f"Spalte mit {field} in Datei für {name}",
+                )
+            )
+        return fields
+
+    @classmethod
+    def get_config(cls, fields: "list[ReportInputData]", name: str, headers: list[str] | None = None):
+        if headers is None:
+            headers = cls.field_headers
+        config = {
+            "class": cls,
+            "file": None,
+            "headers": {},
+        }
+        for field in fields:
+            field_name = field.name.name
+            if field_name == f"{name}_file":
+                config["file"] = field.get_value()
+            else:
+                for header in headers:
+                    if field_name == f"{name}_file_headers_{header}":
+                        config["headers"][header] = field.get_value()
+        return config
+
+    @staticmethod
+    def _parse_date(date_str):
+        for fmt in ("%d.%m.%Y", "%Y-%m-%d"):
+            try:
+                return datetime.datetime.strptime(date_str.strip(), fmt).date()
+            except ValueError:
+                continue
+        raise ValueError(
+            _("Invalid date format: '{date_str}'. Expected DD.MM.YYYY or YYYY-MM-DD.").format(
+                date_str=date_str
+            )
+        )
+
+
 class NkMeasurementDataEgon(NkMeasurementDataZippedMonthly):
     @staticmethod
     def get_skip_rows() -> list[str]:
