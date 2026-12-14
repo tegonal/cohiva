@@ -832,10 +832,10 @@ def get_context_data(doctype, obj_id, extra_context: dict = None) -> dict:
 
         extra_context["betrag_text_zusatz"] = None
         if obj.share_type == stype_share:
-            if hasattr(adr, "member"):
-                extra_context["datum_eintritt"] = adr.member.date_join.strftime("%d.%m.%Y")
-            else:
-                extra_context["datum_eintritt"] = None
+            extra_context["datum_eintritt"] = None
+            for member in adr.member_set.all():
+                if member.is_active():
+                    extra_context["datum_eintritt"] = member.date_join.strftime("%d.%m.%Y")
             if extra_context["datum_eintritt"] and extra_context["is_first_share"]:
                 extra_context["betreff"] = "Bestätigung Anteilscheine/Mitgliedschaft"
             else:
