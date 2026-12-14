@@ -7,11 +7,6 @@ urlpatterns = [
     path(
         "test_celery_nobackend/", report_views.test_celery_nobackend, name="celery-test-nobackend"
     ),
-    path(
-        "configure/<int:report_id>/",
-        report_views.ReportConfigView.as_view(),
-        name="report-configure",
-    ),
     path("output/<int:report_id>/", report_views.ReportOutputView.as_view(), name="report-output"),
     path(
         "output/<int:report_id>/download/all/",

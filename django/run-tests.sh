@@ -107,7 +107,7 @@ export KEEP_DB
 
 SELECTED_TESTS=${SELECTED_TESTS:-}
 
-## Select test to run (leave commented/emtpy to run all tests)
+## Select test(s) to run (leave commented/emtpy to run all tests)
 # Examples:
 #SELECTED_TESTS="cohiva.tests credit_accounting.tests finance.tests geno.tests importer.tests portal.tests report.tests reservation.tests"
 #SELECTED_TESTS="geno.tests.test_models.AddressTest finance.tests.test_accounting.TransactionTestCase.test_strings"

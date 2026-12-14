@@ -1,0 +1,689 @@
+import datetime
+import logging
+import shutil
+from collections import OrderedDict
+
+from dateutil.relativedelta import relativedelta
+from django.conf import settings
+from django.utils.translation import gettext_lazy as _
+from stdnum.ch import esr
+
+from cohiva.utils.pdf import PdfGenerator
+from finance.accounting import Account, AccountingBook, AccountingManager, AccountKey
+from geno.billing import add_invoice, create_qrbill, get_reference_nr, render_qrbill
+from geno.models import InvoiceCategory
+from geno.utils import fill_pod_template, nformat, odt2pdf
+from report.nk.contract import NkContract
+from report.nk.cost import NkCost
+from report.nk.cost.vewa import NkCostVEWACategories
+from report.nk.graph import NkGraph
+from report.nk.rental_unit import NkRentalUnit
+
+logger = logging.getLogger("report.nk")
+
+
+class NkBill:
+    def __init__(
+        self,
+        contract: NkContract,
+        billing_date: datetime.date,
+        num_months: int,
+        output_dir: str,
+        dry_run=True,
+        regenerate_invoice_id: None | int = None,
+    ):
+        self.contract = contract
+        self.billing_date = billing_date
+        self.invoice_date = datetime.date.today()
+        self.num_months = num_months
+        self.invoice_id = regenerate_invoice_id
+        self.dry_run = dry_run
+        self.output_dir = output_dir
+        self.rental_unit_files = []
+        self.has_previous_data = False
+        self.create_energy_graphs = True
+        self.odt_bill_template = None
+        self.odt_akonto_recommendation_template = None
+        self.output_pdf_filename = None
+        self.akonto_recommendation_pdf_filename = None
+        self.akonto_recommendation_qr_filename = None
+        self.regenerate_invoice = bool(regenerate_invoice_id)
+        self.virtual_contract_account = self._get_virtual_contract_account()
+        self.rental_units_data: dict[int, dict] = {}
+
+    @property
+    def dry_run_tag(self):
+        return "DRY-RUN: " if self.dry_run else ""
+
+    def set_templates(self, bill_template, akonto_recommendation_template=None):
+        if not bill_template:
+            raise ValueError(
+                _("No bill template provided. Please configure a bill template first.")
+            )
+        self.odt_bill_template = bill_template
+        self.odt_akonto_recommendation_template = akonto_recommendation_template
+
+    def set_output_filename(self, filename):
+        self.output_pdf_filename = filename
+
+    def create(
+        self,
+        costs: list[NkCost],
+        total_building_costs: float,
+        num_months,
+        context: dict = None,
+        previous_data: dict = None,
+        period_name: str = None,
+        create_energy_graphs: bool = True,
+    ):
+        self.costs = costs
+        self.previous_data = previous_data or {}
+        self.period_name = period_name
+        self.create_energy_graphs = create_energy_graphs
+        if self.previous_data:
+            self.has_previous_data = True
+        contract_context = context or {}
+        self.contract.update_context(contract_context, costs)
+        contract_context["bill_lines"] = []
+        for ru in self.contract.rental_units:
+            ru_context = contract_context | self._get_rental_unit_context(
+                costs, total_building_costs, ru
+            )
+            self.rental_unit_files.append(self._create_rental_unit_files(ru_context, ru))
+            contract_context["bill_lines"].append(self._get_bill_line(ru_context))
+            if "building" not in contract_context and ru_context["building"]:
+                contract_context["building"] = ru_context["building"]
+        if context["total_akonto"]:
+            context["bill_lines"].append(
+                {
+                    "date": self.billing_date.strftime("%d.%m.%Y"),
+                    "text": "Abzüglich Akontozahlungen",
+                    "total": nformat(context["total_akonto"] * -1),
+                }
+            )
+        if self._needs_akonto_recommendation(contract_context):
+            self._create_akonto_recommendation(contract_context)
+        if not self.regenerate_invoice:
+            with AccountingManager() as book:
+                self._do_accounting(contract_context, book)
+        self._create_final_pdf(self._get_qrbill(contract_context))
+
+    def get_regeneration_data(self):
+        if self.dry_run:
+            return None
+        return {
+            "type": "nk_bills",
+            "contract_id": self.contract.id,
+            "invoice_id": self.invoice_id,
+        }
+
+    def _get_rental_unit_context(
+        self, costs: list[NkCost], total_building_costs, ru: NkRentalUnit
+    ) -> dict:
+        context = ru.get_context()
+        total_ru_costs = self.contract.get_total_costs(costs, ru)
+        paid_ru_akonto = self.contract.get_paid_akonto(ru)
+        context["s_chf"] = nformat(total_ru_costs)
+        context["akonto_chf"] = nformat(paid_ru_akonto)
+        context["diff_chf"] = nformat(total_ru_costs - float(paid_ru_akonto))
+        context["costs"] = []
+        for name, group in self._get_billing_groups(costs).items():
+            cost_context = self._get_billing_group_context(
+                name, group, ru, total_building_costs, total_ru_costs
+            )
+            if cost_context:
+                context["costs"].append(cost_context)
+        aggregated_values = {}
+        for cost in costs:
+            cost.update_context(ru, self.contract, context, aggregated_values)
+        context["energy_consumption_data"] = self._build_energy_consumption_data(costs, ru)
+        self.rental_units_data[ru.id] = {
+            "total_ru_costs": total_ru_costs,
+            "paid_ru_akonto": paid_ru_akonto,
+            "costs": context["costs"],
+            "energy_consumption_data": context["energy_consumption_data"],
+        }
+        return context
+
+    def _build_energy_consumption_data(self, costs: list[NkCost], ru: NkRentalUnit):
+        """Build energy consumption data for graphs, absolute and normalized per 100 m².
+
+        Returns a dict where each category has ``building``, ``section`` and ``unit``, as well as
+        ``(building|section|unit)_normalized``.
+        If a cost category is not present in the report, both values are
+        ``None`` (distinguishing "missing" from "zero").
+        """
+        heating_costs, warmwater_costs, electricity_costs = self._get_energy_costs(costs)
+
+        return {
+            "Heizung": self._build_energy_consumption_data_item(heating_costs, ru),
+            "Warmwasser": self._build_energy_consumption_data_item(warmwater_costs, ru),
+            "Strom": self._build_energy_consumption_data_item(electricity_costs, ru),
+        }
+
+    def _build_energy_consumption_data_item(self, costs: list[NkCost], ru: NkRentalUnit):
+        if not costs or not ru.section or not ru.section.id:
+            return {
+                "building": None,
+                "section": None,
+                "unit": None,
+                "building_normalized": None,
+                "section_normalized": None,
+                "unit_normalized": None,
+            }
+        building_sum = 0
+        sect_sum = 0
+        unit_sum = 0
+        for cost in costs:
+            building_sum += cost.get_building_usage()
+            sect_sum += cost.get_section_usage(ru.section)
+            unit_sum += cost.get_assigned_usage(self.contract, ru)
+        return {
+            "building": building_sum,
+            "section": sect_sum,
+            "unit": unit_sum,
+            "building_normalized": 0,
+            "section_normalized": sect_sum / ru.section.area * 100 if ru.section.area else 0,
+            "unit_normalized": unit_sum / ru.area * 100 if ru.area else 0,
+        }
+
+    @staticmethod
+    def _get_energy_costs(costs: list[NkCost]) -> tuple[list, list, list]:
+        """Find the costs needed for energy consumption graphs."""
+        heating_costs = []
+        warmwater_costs = []
+        electricity_costs = []
+        for cost in costs:
+            if cost.cost_type_id == "vewa":
+                if getattr(cost, "vewa_category", None) == NkCostVEWACategories.HEAT_HEATING:
+                    heating_costs.append(cost)
+                elif getattr(cost, "vewa_category", None) == NkCostVEWACategories.HEAT_WATER:
+                    warmwater_costs.append(cost)
+            elif cost.cost_type_id == "zev_stromallmend":
+                electricity_costs.append(cost)
+        return heating_costs, warmwater_costs, electricity_costs
+
+    def _create_rental_unit_files(self, context, ru):
+        if not self.odt_bill_template:
+            raise ValueError(_("No bill template set."))
+
+        graph_files = self._create_rental_unit_graphs(context, ru)
+        context["has_graph"] = bool(graph_files)
+
+        tmp_filename = fill_pod_template(self.odt_bill_template, context, output_format="odt")
+        odt_file = "%s/bills/parts/%s_object_%s.odt" % (self.output_dir, self.contract, ru.id)
+        ## Rename only works if on same device:
+        # Either change fill_pod_template to use the final file, or use shutil.move (NOT os.rename)
+        shutil.move(tmp_filename, odt_file)
+        # nk.log.append("Created %s" % filename)
+
+        return {"odt_file": odt_file, "graph_files": graph_files}
+
+    def _create_rental_unit_graphs(self, context, ru):
+        file_prefix = "%s/bills/graphs/%s_object_%s" % (self.output_dir, self.contract, ru.id)
+        graph_files = {}
+
+        if not self.create_energy_graphs:
+            return graph_files
+
+        graph = NkGraph(file_prefix, period_name=self.period_name)
+        if self.has_previous_data:
+            timeseries_files = self._create_timeseries(
+                self.contract,
+                ru,
+                context,
+                file_prefix,
+            )
+            if timeseries_files:
+                graph_files.update(timeseries_files)
+        if ru.section and ru.section.id == "wohnen":
+            output_filename = graph.create_energy_consumption_graph(context)
+            if output_filename:
+                graph_files["energy_consumption_graph"] = output_filename
+        return graph_files
+
+    def _get_previous_contract(self, period_key: str, contract_id: int) -> dict | None:
+        for contract in self.previous_data[period_key]["contracts"]:
+            if contract["id"] == contract_id:
+                return contract
+        return None
+
+    def _create_timeseries(self, contract, ru, context, file_prefix) -> dict | None:
+        if not self.previous_data:
+            return None
+
+        period_key = next(iter(self.previous_data))
+
+        prev_contract = self._get_previous_contract(period_key, contract.id)
+        if prev_contract is None:
+            logger.warning(f"Contract {contract.id} not found in previous period.")
+            return None
+
+        if prev_contract.get("bill"):
+            prev_rental_units_data = prev_contract["bill"].get("rental_units_data") or {}
+        else:
+            logger.warning(
+                f"The contract {contract.id} is missing bill data for the previous period."
+            )
+            return None
+        if ru.id not in prev_rental_units_data:
+            logger.warning(
+                f"Rental unit {ru.id} not found in previous period for contract {contract.id}."
+            )
+            return None
+        if ru.id not in self.rental_units_data:
+            logger.warning(
+                f"Rental unit {ru.id} not found in current period for contract {contract.id}."
+            )
+            return None
+
+        previous_period_name = period_key
+        graph = NkGraph(
+            file_prefix,
+            period_name=self.period_name,
+            previous_period_name=previous_period_name,
+        )
+        graph_files = {}
+
+        # Determine number of months
+        prev_num_months = len(self.previous_data[period_key].get("dates", []))
+        graph_data_common = {
+            "months_prev": prev_num_months,
+            "months": self.num_months,
+        }
+
+        graph_data = {}
+        curr_consumption = self.rental_units_data[ru.id].get("energy_consumption_data", {})
+        prev_consumption = prev_rental_units_data[ru.id].get("energy_consumption_data", {})
+        for energy_type in ("Heizung", "Warmwasser", "Strom"):
+            if energy_type in curr_consumption and energy_type in prev_consumption:
+                graph_data[energy_type] = {
+                    "curr": curr_consumption[energy_type],
+                    "prev": prev_consumption[energy_type],
+                }
+
+        if graph_data:
+            graph_data.update(graph_data_common)
+
+            # Unit timeseries
+            context["graph_label_str"] = context.get("Euer", "Ihr")
+            context["graph_title"] = "Entwicklung Energieverbrauch Mieteinheit"
+            graph.create_energy_timeseries_graph(
+                graph_data, f"{file_prefix}_energy_timeseries.pdf", context, selector="unit"
+            )
+            graph_files["energy_timeseries"] = f"{file_prefix}_energy_timeseries.pdf"
+
+            # Building timeseries
+            context["graph_label_str"] = "Ganzes Haus"
+            context["graph_title"] = "Entwicklung Energieverbrauch ganzes Haus"
+            extra_text = "* Nur Fussbodenheizung (Wohnungen)"
+            graph.create_energy_timeseries_graph(
+                graph_data,
+                f"{file_prefix}_energy_timeseries_building.pdf",
+                context,
+                extra_text=extra_text,
+                selector="building",
+            )
+            graph_files["energy_timeseries_building"] = (
+                f"{file_prefix}_energy_timeseries_building.pdf"
+            )
+
+        return graph_files
+
+    @staticmethod
+    def _get_billing_groups(costs: list[NkCost]):
+        billing_groups = OrderedDict()
+        for cost in costs:
+            if cost.billing_group not in billing_groups:
+                billing_groups[cost.billing_group] = []
+            billing_groups[cost.billing_group].append(cost)
+        return billing_groups
+
+    def _get_billing_group_context(
+        self, name, group: list[NkCost], rental_unit, total_building_cost, total_ru_cost
+    ):
+        object_cost = 0
+        building_cost = 0
+        detail_items = []
+        for cost in group:
+            amount = cost.get_assigned_cost(self.contract, rental_unit)
+            building_amount = cost.get_building_cost()
+            cost_context = cost._get_context(rental_unit, self.contract)
+            object_cost += amount
+            building_cost += building_amount
+            if cost_context.get("include_in_details"):
+                detail_items.append(cost_context)
+        if object_cost == 0 and building_cost == 0:
+            return None
+        if building_cost:
+            share = "%s%%" % nformat(object_cost / building_cost * 100.0, 2)
+        else:
+            share = "-"
+        building_cost_percent = (
+            building_cost / total_building_cost * 100.0 if total_building_cost else 0
+        )
+        object_cost_percent = object_cost / total_ru_cost * 100.0 if total_ru_cost else 0
+        return {
+            "name": name,
+            "chft": nformat(building_cost),
+            "chf": nformat(object_cost),
+            "pctt": nformat(building_cost_percent, 1),
+            "pct": nformat(object_cost_percent, 1),
+            "share": share,
+            "detail_items": detail_items,
+        }
+
+    def _get_bill_line(self, context):
+        return {
+            "date": self.billing_date.strftime("%d.%m.%Y"),
+            "text": f"Nebenkosten {context['rental_unit']}",
+            "total": context["s_chf"],
+        }
+
+    def _needs_akonto_recommendation(self, context: dict) -> bool:
+        if (
+            not context["total_amount"]
+            or not context["total_akonto"]
+            or context["total_amount"] < 0
+            or context["total_akonto"] < 0
+            or context["total_amount"] / context["total_akonto"]
+            <= context["akonto_threshold"] / 100
+        ):
+            # No recommendation needed.
+            return False
+        return bool(self.odt_akonto_recommendation_template)
+
+    def _create_akonto_recommendation(self, input_context):
+        context = input_context.copy()
+        tmp_filename = fill_pod_template(
+            self.odt_akonto_recommendation_template, context, output_format="odt"
+        )
+        filename = "%s/bills/parts/%s_EmpfehlungAkonto.odt" % (self.output_dir, self.contract)
+        ## Rename only works if on same device:
+        # Either change fill_pod_template to use the final file, or use shutil.move (NOT os.rename)
+        shutil.move(tmp_filename, filename)
+        self.akonto_recommendation_pdf_filename = odt2pdf(filename)
+        self.akonto_recommendation_qr_filename = self._get_akonto_qrbill(context)
+
+    def _create_final_pdf(self, qr_bill_pdf):
+        # Put everything together.
+        # 1. Bill with QR-Code
+        # 2. Detail pages per object, including plots
+        # 3. Additional payment info (if applicable)
+
+        pdfgen = PdfGenerator()
+        pdfgen.append_pdf_file(qr_bill_pdf)
+
+        for ru_files in self.rental_unit_files:
+            pdfgen.append_pdf_file(
+                odt2pdf(ru_files["odt_file"]),
+                merge_pdfs_on_last_page=list(ru_files.get("graph_files", {}).values()),
+                transform={"tx": 60, "ty": 560, "dy": -250, "scale": 0.7},
+            )
+
+        if self.akonto_recommendation_pdf_filename:
+            pdfgen.append_pdf_file(
+                self.akonto_recommendation_pdf_filename, self.akonto_recommendation_qr_filename
+            )
+
+        pdfgen.write_file(self.output_pdf_filename)
+
+    def _get_qrbill(self, context):
+        invoice_category = self.get_invoice_category()
+        if self.contract.is_virtual:
+            ## Virtual contract
+            self.invoice_id = 8888888888
+            ref_number = get_reference_nr(None, 0, self.invoice_id)
+            output_filename = "NK_%s_%s.pdf" % (
+                self.virtual_contract_account.name,
+                self.invoice_date.strftime("%Y%m%d"),
+            )
+            context["contract_info"] = self.virtual_contract_account.name
+        else:
+            if self.dry_run:
+                self.invoice_id = 9999999999
+            ref_number = get_reference_nr(invoice_category, self.contract.id, self.invoice_id)
+            output_filename = "Rechnung_%s_%s_%s.pdf" % (
+                invoice_category.name,
+                self.invoice_date.strftime("%Y%m%d"),
+                esr.compact(ref_number),
+            )
+            context["contract_info"] = self.contract.geno_contract.get_contract_label()
+
+        total_amount = context["total_amount"]
+        if total_amount < 0:
+            context["qr_amount"] = 0
+            if self.contract.geno_contract and self.contract.geno_contract.bankaccount:
+                context["extra_text"] = (
+                    "Ohne anderslautenden Gegenbericht in den nächsten 30 Tagen, "
+                    "werden wir das Guthaben von CHF %s auf das bei uns registrierte "
+                    "Konto %s überweisen."
+                    % (nformat(-1 * total_amount), self.contract.geno_contract.bankaccount)
+                )
+            else:
+                context["extra_text"] = (
+                    "Wir bitten %s, uns die Kontoangaben für die Rückerstattung des Guthabens "
+                    "von CHF %s in den nächsten 30 Tagen mitzuteilen "
+                    f"(am liebsten per Email an {settings.SERVER_EMAIL}). Vielen Dank!"
+                    % (context["dich"], nformat(-1 * total_amount))
+                )
+        else:
+            context["qr_amount"] = total_amount
+
+        if "betreff" not in context:
+            context["betreff"] = "Rechnung %s" % invoice_category.name
+        context["invoice_date"] = self.invoice_date.strftime("%d.%m.%Y")
+        context["invoice_duedate"] = (self.invoice_date + relativedelta(months=2)).strftime(
+            "%d.%m.%Y"
+        )
+        context["invoice_nr"] = self.invoice_id
+        context["liegenschaft"] = context.get("building")
+        context["show_liegenschaft"] = True
+        context["sect_rent"] = False
+        context["sect_generic"] = True
+        context["generic_info"] = context["bill_lines"]
+        context["s_generic_total"] = nformat(total_amount)
+        context["qr_extra_info"] = "Rechnung %s" % context["invoice_nr"]
+        context["preview"] = self.dry_run
+
+        (ret, mails_sent, mail_recipient) = create_qrbill(
+            ref_number,
+            self.contract.address,
+            context,
+            output_filename,
+            render=True,
+            dry_run=self.dry_run,
+        )
+        if ret:
+            logger.error(
+                f"Fehler beim Erzeugen der Rechnung für Vertrag {self.contract.id}: {ret}"
+            )
+            raise RuntimeError(
+                f"Fehler beim erzeugen der Rechnung für Vertrag-ID {self.contract.id} "
+                f"(Rechnung Nr. {self.invoice_id}, CHF {total_amount}): {ret}"
+            )
+        return "/tmp/%s" % output_filename
+
+    def _get_akonto_qrbill(self, context):
+        invoice_category = self.get_invoice_category(kind="akonto_recommendation")
+        ref_number = get_reference_nr(invoice_category, self.contract.id)
+
+        context["qr_account"] = settings.FINANCIAL_ACCOUNTS[AccountKey.DEFAULT_DEBTOR]["iban"]
+        context["qr_ref_number"] = ref_number
+        context["qr_amount"] = None
+        context["qr_debtor"] = self.contract.address
+        context["qr_extra_info"] = (
+            "NK-Akontozahlung ausserordentlich, Vertrag %s" % self.contract.id
+        )
+        output_filename = "QR-ESR_%s_%s.pdf" % (invoice_category.name, esr.compact(ref_number))
+
+        try:
+            render_qrbill(None, context, output_filename)
+        except Exception as e:
+            logger.error(
+                "Could not create QR-bill for NK-Akonto ausserordentlich for contract %s: %s"
+                % (self.contract, e)
+            )
+            raise RuntimeError("Konnte QR Rechnung für Akonto ausserordentlich nicht erstellen.")
+        return "/tmp/%s" % output_filename
+
+    def _do_accounting(self, context: dict, book: AccountingBook):
+        # TODO: Maybe better explicit arguments or class fields instead of context?
+        billing_period_end = datetime.datetime.strptime(context["billing_period_end"], "%Y-%m-%d")
+        total_akonto = context["total_akonto"]
+        total_amount = context["total_amount"]
+        comment = context["comment"]
+        account_nk = Account.from_settings(AccountKey.NK).set_code(
+            contract=self.contract.geno_contract
+        )
+        account_nk_receivables = Account.from_settings(AccountKey.NK_RECEIVABLES).set_code(
+            contract=self.contract.geno_contract
+        )
+        if total_akonto:
+            ## Transaction: Forderungen>Nebenkosten [1103] -> Passive Abgrenzung>NK-Akonto [2301]
+            book.add_transaction(
+                total_akonto,
+                account_nk,
+                account_nk_receivables,
+                billing_period_end.date(),
+                f"NK-Abrechnung Verrechnung Akontozahlungen {self.contract.geno_contract}",
+                autosave=False,
+            )
+            logger.info(
+                "%sAdded transaction: Verrechnung Akontozahlung for contract id %s)."
+                % (self.dry_run_tag, self.contract.id)
+            )
+
+        if not total_amount:
+            return
+
+        if self.contract.geno_contract:
+            ## Create invoice for difference (Forderungen>Nebenkosten [1103] -> Forderungen>Mieter [1102])
+            ## This will save the book, including the transaction above.
+            try:
+                invoice_category = self.get_invoice_category()
+                invoice = add_invoice(
+                    None,
+                    invoice_category,
+                    invoice_category.name,
+                    self.invoice_date,
+                    total_amount,
+                    book=book,
+                    contract=self.contract.geno_contract,
+                    dry_run=self.dry_run,
+                    comment=comment,
+                )
+            except Exception as e:
+                logger.error(
+                    "Could not create invoice for contract id %s: %s" % (self.contract.id, e)
+                )
+                raise RuntimeError(
+                    f"Konnte Rechnung-Objekt für Vertrag ID {self.contract.id} nicht erzeugen."
+                )
+            logger.info(
+                "%sAdded invoice %s for contract id %s: invoice id %s"
+                % (
+                    self.dry_run_tag,
+                    invoice_category,
+                    self.contract.id,
+                    invoice.id if invoice else "None",
+                )
+            )
+            if not self.dry_run:
+                self.invoice_id = invoice.id
+        else:
+            # Virtual contract: Just do accounting, no invoice
+            description = f"NK-Abrechnung {self.virtual_contract_account.name}"
+            book.add_transaction(
+                context["total_amount"],
+                self.virtual_contract_account,
+                account_nk_receivables,
+                billing_period_end.date(),
+                description,
+                autosave=not self.dry_run,
+            )
+            logger.info(
+                "%sAdded transaction: %s for virtual contract '%s')."
+                % (self.dry_run_tag, description, self.virtual_contract_account.name)
+            )
+
+    @staticmethod
+    def get_invoice_category(kind="default") -> InvoiceCategory:
+        ## NOTE: This implementation is not very robust. It should be improved once the Invoice
+        #        and InvoiceCategory models have been refactored. See COHIV-372 and COHIV-207.
+        name = "Nebenkostenabrechnung"
+        reference_id = 12
+        if kind == "akonto_recommendation":
+            name = "Nebenkosten Akonto ausserordentlich"
+            reference_id = 13
+        try:
+            return InvoiceCategory.objects.get(reference_id=reference_id)
+        except InvoiceCategory.DoesNotExist:
+            raise ValueError(
+                _("No invoice category with reference id {reference_id} ({name}) found.").format(
+                    reference_id=reference_id, name=name
+                )
+            )
+
+    def _get_virtual_contract_account(self):
+        if not self.contract.is_virtual:
+            return None
+        # Virtual contracts: Just do accounting, no invoice
+        # Examples: (account numbers are configured in VirtualContract)
+        #      - Aufwand Gästezimmer [6700]
+        #      - Aufwand Sitzungszimmer [6720]
+        #      - Geschäftsstelle -> Büromiete [6500]
+        #      - Allgemein -> Nicht verteilbare NK [4581]
+        #      - Leerstand -> NK Leerstand [4582]
+        account = self.contract.account
+        if account and self.contract.geno_contract:
+            account.set_code(contract=self.contract.geno_contract)
+        elif account and self.contract.rental_units and self.contract.rental_units[0].building:
+            account.set_code(building=self.contract.rental_units[0].building)
+        return account
+
+    def to_json(self):
+        return {
+            "contract_id": self.contract.id,
+            "billing_date": self.billing_date.isoformat() if self.billing_date else None,
+            "invoice_date": self.invoice_date.isoformat() if self.invoice_date else None,
+            "invoice_id": self.invoice_id,
+            "dry_run": self.dry_run,
+            "output_dir": self.output_dir,
+            "rental_unit_files": self.rental_unit_files,
+            "has_previous_data": self.has_previous_data,
+            "odt_bill_template": self.odt_bill_template,
+            "odt_akonto_recommendation_template": self.odt_akonto_recommendation_template,
+            "output_pdf_filename": self.output_pdf_filename,
+            "akonto_recommendation_pdf_filename": self.akonto_recommendation_pdf_filename,
+            "akonto_recommendation_qr_filename": self.akonto_recommendation_qr_filename,
+            "regenerate_invoice": self.regenerate_invoice,
+            "rental_units_data": self.rental_units_data,
+        }
+
+    @classmethod
+    def from_json(cls, contract, data):
+        def _parse_date(value):
+            if value:
+                return datetime.date.fromisoformat(value)
+            return None
+
+        obj = object.__new__(cls)
+        obj.contract = contract
+        obj.billing_date = _parse_date(data.get("billing_date"))
+        obj.invoice_date = _parse_date(data.get("invoice_date")) or datetime.date.today()
+        obj.invoice_id = data.get("invoice_id")
+        obj.dry_run = data.get("dry_run", True)
+        obj.output_dir = data.get("output_dir", "")
+        obj.rental_unit_files = data.get("rental_unit_files", [])
+        obj.has_previous_data = data.get("has_previous_data", False)
+        obj.create_energy_graphs = True
+        obj.odt_bill_template = data.get("odt_bill_template")
+        obj.odt_akonto_recommendation_template = data.get("odt_akonto_recommendation_template")
+        obj.output_pdf_filename = data.get("output_pdf_filename")
+        obj.akonto_recommendation_pdf_filename = data.get("akonto_recommendation_pdf_filename")
+        obj.akonto_recommendation_qr_filename = data.get("akonto_recommendation_qr_filename")
+        obj.regenerate_invoice = data.get("regenerate_invoice")
+        obj.virtual_contract_account = obj._get_virtual_contract_account()
+        obj.rental_units_data = {int(k): v for k, v in data.get("rental_units_data", {}).items()}
+        return obj

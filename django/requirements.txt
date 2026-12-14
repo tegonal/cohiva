@@ -170,7 +170,7 @@ django-test-migrations==1.5.0
     # via -r requirements.in
 django-treebeard==4.7.1
     # via wagtail
-django-unfold==0.78.1
+django-unfold==0.104.1
     # via -r requirements.in
 djangorestframework==3.18.2
     # via

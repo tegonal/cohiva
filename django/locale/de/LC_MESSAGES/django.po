@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cohiva 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 19:29+0100\n"
+"POT-Creation-Date: 2026-12-04 14:33+0100\n"
 "PO-Revision-Date: 2025-10-21 01:30+0200\n"
 "Last-Translator: Cohiva Development Team\n"
 "Language-Team: German\n"
@@ -21,62 +21,70 @@ msgstr ""
 msgid "Invalid AHV number"
 msgstr "Ungültige AHV Nummer"
 
-#: cohiva/settings_defaults.py:1070
+#: cohiva/settings_defaults.py:1078
 msgid "Stammdaten"
 msgstr "Stammdaten"
 
-#: cohiva/settings_defaults.py:1075
+#: cohiva/settings_defaults.py:1083
 msgid "Adressen/Personen"
 msgstr "Adressen/Personen"
 
-#: cohiva/settings_defaults.py:1082 cohiva/settings_defaults.py:1132
-#: cohiva/settings_defaults.py:1174 cohiva/settings_defaults.py:1212
-#: cohiva/settings_defaults.py:1249 cohiva/settings_defaults.py:1284
-#: cohiva/settings_defaults.py:1308
+#: cohiva/settings_defaults.py:1090 cohiva/settings_defaults.py:1140
+#: cohiva/settings_defaults.py:1179 cohiva/settings_defaults.py:1219
+#: cohiva/settings_defaults.py:1256 cohiva/settings_defaults.py:1291
+#: cohiva/settings_defaults.py:1315
 msgid "Erweitert"
 msgstr "Erweitert"
 
-#: cohiva/settings_defaults.py:1095
+#: cohiva/settings_defaults.py:1103
 msgid "Erweiterte Konfiguration"
 msgstr "Erweiterte Konfiguration"
 
-#: cohiva/settings_defaults.py:1102
+#: cohiva/settings_defaults.py:1110
 msgid "Mitglieder"
 msgstr "Mitglieder"
 
-#: cohiva/settings_defaults.py:1141
+#: cohiva/settings_defaults.py:1149
 msgid "Vermietung"
 msgstr "Vermietung"
 
-#: cohiva/settings_defaults.py:1188
+#: cohiva/settings_defaults.py:1195
 msgid "Gemeinschaft"
 msgstr "Gemeinschaft"
 
-#: cohiva/settings_defaults.py:1224
+#: cohiva/settings_defaults.py:1231
 msgid "Inkasso"
 msgstr "Inkasso"
 
-#: cohiva/settings_defaults.py:1259
+#: cohiva/settings_defaults.py:1266
 msgid "Finanzierung"
 msgstr "Finanzierung"
 
-#: cohiva/settings_defaults.py:1293
+#: cohiva/settings_defaults.py:1300
 msgid "Dokumente & Kommunikation"
 msgstr "Dokumente & Kommunikation"
 
-#: cohiva/settings_defaults.py:1321
+#: cohiva/settings_defaults.py:1328
+msgid "Einstellungen"
+msgstr ""
+
+#: cohiva/settings_defaults.py:1331
+msgid "Report-Konfiguration"
+msgstr ""
+
+#: cohiva/settings_defaults.py:1349
 msgid "Systemadministration"
 msgstr "Systemadministration"
 
-#: cohiva/settings_defaults.py:1395
+#: cohiva/settings_defaults.py:1423
 msgid "Dokumentation/Wiki"
 msgstr ""
 
-#: cohiva/settings_defaults.py:1400
+#: cohiva/settings_defaults.py:1428
 msgid "GitHub Issues"
 msgstr ""
 
-#: cohiva/settings_defaults.py:1405
+#: cohiva/settings_defaults.py:1433
 msgid "Cohiva Website"
 msgstr "Cohiva Website"
 
@@ -137,39 +145,48 @@ msgstr[1] ""
 msgid "Es wurden keine gültigen %(item_name_plural)s gefunden."
 msgstr ""
 
-#: geno/admin.py:379
+#: geno/admin.py:395
 msgid "Aktionen"
 msgstr ""
 
-#: geno/admin.py:558
+#: geno/admin.py:443
+#, python-brace-format
+msgid "Objects with the name '{names}' cannot be deleted."
+msgstr "Objekte mit dem Namen '{names}' können nicht gelöscht werden."
+
+#: geno/admin.py:463
+msgid "You are not allowed to change the name of this instance."
+msgstr "Sie dürfen den Namen dieses Objekts nicht ändern."
+
+#: geno/admin.py:619
 msgid "Weitere Aktionen"
 msgstr "Weitere Aktionen"
 
-#: geno/admin.py:587
+#: geno/admin.py:648
 msgid "Export"
 msgstr "Export"
 
-#: geno/admin.py:596
+#: geno/admin.py:657
 msgid "Export ADIT"
 msgstr "Export ADIT"
 
-#: geno/admin.py:1052
+#: geno/admin.py:1122
 msgid "Current extract"
 msgstr "Auszug aktuell"
 
-#: geno/admin.py:1061
+#: geno/admin.py:1131
 msgid "Extract as of end of prior year"
 msgstr "Auszug per Ende Vorjahr"
 
-#: geno/admin.py:1652
+#: geno/admin.py:1905
 msgid "Untervertrag hinzufügen"
 msgstr "Untervertrag hinzufügen"
 
-#: geno/admin.py:1677
+#: geno/admin.py:1930
 msgid "Report Pflichtanteile/Belegung"
 msgstr "Report Pflichtanteile/Belegung"
 
-#: geno/admin.py:1978
+#: geno/admin.py:2264
 msgid "Mietobjektspiegel"
 msgstr ""
 
@@ -227,6 +244,29 @@ msgstr "Konto {account} existiert nicht."
 #, python-brace-format
 msgid "Can't access accounting backend: {error}"
 msgstr "Kann nicht auf Buchhaltung zugreifen: {error}"
+
+#: geno/documents.py:630
+#, python-brace-format
+msgid "The document type '{self.default_document_type}' does not exist."
+msgstr "Der Dokumenttyp '{self.default_document_type}' existiert nicht."
+
+#: geno/documents.py:641
+#, python-brace-format
+msgid "Document type '{document_type_name}' not found."
+msgstr "Dokumenttyp '{document_type_name}' nicht gefunden."
+
+#: geno/documents.py:678
+msgid "No Documents to be created."
+msgstr "Es gibt keine Dokumente, die erstellt werden müssen."
+
+#: geno/documents.py:755 geno/views.py:249
+#, python-brace-format
+msgid "The template '{template}' has no file linked to it."
+msgstr "Die Vorlage '{template}' hat keine Datei, die damit verknüpft ist."
+
+#: geno/documents.py:765 geno/views.py:259
+msgid "Could not fill the template"
+msgstr "Die Vorlage konnte nicht ausgefüllt werden."
 
 #: geno/exporter.py:197
 msgid "[invalid]"
@@ -600,21 +640,21 @@ msgstr ""
 msgid "Übersicht per Stichtag"
 msgstr ""
 
-#: geno/models.py:809
+#: geno/models.py:817
 msgid "Cost center number"
 msgstr "Kostenstelle"
 
-#: geno/models.py:812
+#: geno/models.py:820
 msgid "If left blank, cost center 1PPP will be used (PPP = accounting suffix)."
 msgstr ""
 "Bei leerem Feld wird die Kostenstelle 1PPP verwendet (PPP = Buchhaltungs-"
 "Postfix)."
 
-#: geno/models.py:821
+#: geno/models.py:829
 msgid "Contacts"
 msgstr "Kontakte"
 
-#: geno/models.py:824
+#: geno/models.py:832
 msgid ""
 "Contacts who will receive notifications for this building. When left emtpy, "
 "the default email will be used."
@@ -622,30 +662,39 @@ msgstr ""
 "Kontakte, welche Benachrichtigungen für diese Liegenschaft erhalten sollen. "
 "Wenn leer, wird die Standard E-Mail-Adresse verwendet."
 
-#: geno/models.py:906
+#: geno/models.py:931
 msgid "Membership durations cannot overlap"
 msgstr "Die Laufzeiten der Mitgliedschaften dürfen sich nicht überschneiden"
 
-#: geno/models.py:1147
+#: geno/models.py:1172
 msgid "Related building/contracts"
 msgstr "Verknüpfte Liegenschaften/Verträge"
 
-#: geno/models.py:1199
+#: geno/models.py:1224
 msgid "Contract and building can not both be selected."
-msgstr "Vertrag und Liegenschaft dürfen nicht beide ausgewählt sein."
+msgstr ""
+"Es können nicht Vertrag und Liegenschaft gleichzeitig ausgewählt werden."
 
-#: geno/models.py:1204
+#: geno/models.py:1229
 msgid "At least one of payment date or effective from date must be provided."
 msgstr ""
 "Mindestens eines von Zahlungsdatum oder Wirksam ab muss angegeben werden."
 
-#: geno/models.py:1209
+#: geno/models.py:1234
 msgid "Repayment date cannot be before payment date."
 msgstr "Rückzahlungsdatum darf nicht vor dem Zahlungsdatum liegen."
 
-#: geno/models.py:1214
+#: geno/models.py:1239
 msgid "Effective until date cannot be before effective from date."
 msgstr "Wirksam bis darf nicht vor dem Wirksam ab liegen."
+
+#: geno/models.py:2463
+msgid "Address/Person"
+msgstr "Adresse/Person"
+
+#: geno/models.py:2464
+msgid "Contract"
+msgstr "Vertrag"
 
 #: geno/tables.py:110
 #, python-format
@@ -702,7 +751,7 @@ msgstr ""
 msgid "Beschreibung"
 msgstr "Beschreibung"
 
-#: geno/tables.py:171 geno/tables.py:178 geno/views.py:4101
+#: geno/tables.py:171 geno/tables.py:178 geno/views.py:3911
 msgid "Rechnung"
 msgstr ""
 
@@ -722,10 +771,6 @@ msgstr ""
 msgid "Keine Rechnungen gefunden."
 msgstr ""
 
-#: geno/templates/admin/change_list_results.html:36
-msgid "Expand row"
-msgstr ""
-
 #: geno/templates/admin/geno/change_form.html:8
 msgid "Audit Log"
 msgstr ""
@@ -740,14 +785,14 @@ msgstr ""
 #: geno/templates/geno/components/django_tables2_unfold.html:145
 #: geno/templates/geno/components/django_tables2_unfold.html:150
 msgid "Previous"
-msgstr ""
+msgstr "Vorherige"
 
 #: geno/templates/geno/components/django_tables2_unfold.html:120
 #: geno/templates/geno/components/django_tables2_unfold.html:124
 #: geno/templates/geno/components/django_tables2_unfold.html:178
 #: geno/templates/geno/components/django_tables2_unfold.html:183
 msgid "Next"
-msgstr ""
+msgstr "Nächste"
 
 #: geno/templates/geno/components/django_tables2_unfold.html:133
 #, python-format
@@ -1142,180 +1187,180 @@ msgstr "Log anzeigen"
 msgid "Datei hochladen und verarbeiten"
 msgstr "Datei hochladen und verarbeiten"
 
-#: geno/tests/test_views.py:456 geno/views.py:3885
+#: geno/tests/test_views.py:461 geno/views.py:3695
 msgid "This contract is missing a billing address."
 msgstr "Dieser Vertrag hat keine Rechnungsadresse."
 
-#: geno/views.py:239
-#, python-brace-format
-msgid "Action '{action}' is not implemented."
-msgstr "Die Aktion '{action}' ist nicht implementiert."
+#: geno/views.py:352
+msgid "Vorlage nicht gefunden."
+msgstr ""
 
-#: geno/views.py:242
-#, python-brace-format
-msgid "The template '{template}' has no file linked to it."
-msgstr "Die Vorlage '{template}' hat keine Datei, die damit verknüpft ist."
+#: geno/views.py:1345
+#, python-format
+msgid "Error: DocumentType '%s' not found."
+msgstr "Fehler: Dokumenttyp '%s' nicht gefunden."
 
-#: geno/views.py:248
-msgid "Could not fill the template"
-msgstr "Konnte die Vorlage nicht ausfüllen"
+#: geno/views.py:1351
+#, python-format
+msgid "Error: Template '%s' for DocumentType '%s' not found."
+msgstr "Fehler: Vorlage '%s' für Dokumenttyp '%s' nicht gefunden."
 
-#: geno/views.py:1367 geno/views.py:2048
+#: geno/views.py:1544 geno/views.py:2103
 msgid "Mitglied"
 msgstr ""
 
-#: geno/views.py:1367
+#: geno/views.py:1544
 msgid "Beitrittsdatum"
 msgstr ""
 
-#: geno/views.py:1446 geno/views.py:1600
+#: geno/views.py:1628 geno/views.py:1778
 msgid "Name/Adresse"
 msgstr ""
 
-#: geno/views.py:1446
+#: geno/views.py:1628
 msgid "Details"
 msgstr ""
 
-#: geno/views.py:1600
+#: geno/views.py:1778
 msgid "Darlehen Details"
 msgstr ""
 
-#: geno/views.py:1626
+#: geno/views.py:1800
 msgid "Zinsabrechnung"
 msgstr ""
 
-#: geno/views.py:2049
+#: geno/views.py:2104
 msgid "Anteilscheine"
 msgstr ""
 
-#: geno/views.py:2050
+#: geno/views.py:2105
 msgid "Darlehen"
 msgstr ""
 
-#: geno/views.py:2051
+#: geno/views.py:2106
 msgid "Depositen"
 msgstr ""
 
-#: geno/views.py:2052
+#: geno/views.py:2107
 msgid "Verrechnungssteuer"
 msgstr ""
 
-#: geno/views.py:2053
+#: geno/views.py:2108
 msgid "Zinszahlung"
 msgstr ""
 
-#: geno/views.py:2752
+#: geno/views.py:2560
 msgid ""
 "<i>INFO: Mailman-API ist nicht konfiguriert. Dies ist ein Demo-Output.</i>"
 msgstr ""
 "<i>INFO: Mailman-API ist nicht konfiguriert. Dies ist ein Demo-Output.</i>"
 
-#: geno/views.py:2764
+#: geno/views.py:2572
 msgid "Mitglieder ohne Email-Adresse (ignoriert)"
 msgstr "Mitglieder ohne Email-Adresse (ignoriert)"
 
-#: geno/views.py:2772
+#: geno/views.py:2580
 msgid "Mitglieder mit doppelter Email-Adresse (ignoriert)"
 msgstr "Mitglieder mit doppelter Email-Adresse (ignoriert)"
 
-#: geno/views.py:2778
+#: geno/views.py:2586
 msgid "Mitglied nicht in genossenschaft-ML"
 msgstr "Mitglied nicht in genossenschaft-ML"
 
-#: geno/views.py:2783
+#: geno/views.py:2591
 msgid "In genossenschaft-ML aber nicht Mitglied"
 msgstr "In genossenschaft-ML aber nicht Mitglied"
 
-#: geno/views.py:2793
+#: geno/views.py:2601
 msgid "Bewohnende ohne Email-Adresse (ignoriert)"
 msgstr "Bewohnende ohne Email-Adresse (ignoriert)"
 
-#: geno/views.py:2801
+#: geno/views.py:2609
 msgid "Bewohnende mit doppelter Email-Adresse (ignoriert)"
 msgstr "Bewohnende mit doppelter Email-Adresse (ignoriert)"
 
-#: geno/views.py:2807
+#: geno/views.py:2615
 msgid "Bewohnende aber nicht in bewohnende-ML"
 msgstr "Bewohnende aber nicht in bewohnende-ML"
 
-#: geno/views.py:2812
+#: geno/views.py:2620
 msgid "In bewohnende-ML aber nicht Bewohnende"
 msgstr "In bewohnende-ML aber nicht Bewohnende"
 
-#: geno/views.py:2817
+#: geno/views.py:2625
 msgid "Mitglied aber NICHT in Newsletter(CS)"
 msgstr "Mitglied aber NICHT in Newsletter(CS)"
 
-#: geno/views.py:2821
+#: geno/views.py:2629
 msgid "Mitglied aber UNSUBSCRIBED in Newsletter(CS)"
 msgstr "Mitglied aber UNSUBSCRIBED in Newsletter(CS)"
 
-#: geno/views.py:2827
+#: geno/views.py:2635
 msgid "Mitglied aber BOUNCED in Newsletter(CS)"
 msgstr "Mitglied aber BOUNCED in Newsletter(CS)"
 
-#: geno/views.py:2833
+#: geno/views.py:2641
 msgid "Mitglied aber DELETED in Newsletter(CS)"
 msgstr "Mitglied aber DELETED in Newsletter(CS)"
 
-#: geno/views.py:2839
+#: geno/views.py:2647
 #, python-format
 msgid "In genossenschaft-ML aber nicht in Wohnpost (%s)"
 msgstr "In genossenschaft-ML aber nicht in Wohnpost (%s)"
 
-#: geno/views.py:2847
+#: geno/views.py:2655
 #, python-format
 msgid ""
 "Bewohnende/Gewerbemietende weder in genossenschaft-ML noch in Wohnpost (%s)"
 msgstr ""
 "Bewohnende/Gewerbemietende weder in genossenschaft-ML noch in Wohnpost (%s)"
 
-#: geno/views.py:2853
+#: geno/views.py:2661
 msgid "Mailman warnings"
 msgstr "Mailman warnings"
 
-#: geno/views.py:3181
+#: geno/views.py:2990
 msgid ""
 "Keine Empfänger:innen gefunden, welche diesen Filterkriterien entsprechen."
 msgstr ""
 
-#: geno/views.py:3187
+#: geno/views.py:2996
 msgid "Dokumente erstellen/versenden"
 msgstr ""
 
-#: geno/views.py:3188
+#: geno/views.py:2997
 msgid "Schritt 1 - Empfänger:innen filtern"
 msgstr ""
 
-#: geno/views.py:3235
+#: geno/views.py:3044
 msgid "Ungültiger Basis-Datensatz"
 msgstr ""
 
-#: geno/views.py:3245
+#: geno/views.py:3054
 msgid "Schritt 2 - Empfänger:innen auswählen"
 msgstr ""
 
-#: geno/views.py:3267
+#: geno/views.py:3076
 msgid "Schritt 3 - Aktionen ausführen"
 msgstr ""
 
-#: geno/views.py:3727
+#: geno/views.py:3537
 msgid "Die ersten 3 Nächte sind gemäss Reglement Jokerzimmer kostenlos."
 msgstr ""
 
-#: geno/views.py:3731
+#: geno/views.py:3541
 msgid "X Nächte à Fr. 22.00, Gästezimmer 003"
 msgstr ""
 
-#: geno/views.py:3736
+#: geno/views.py:3546
 msgid "X Nächte à Fr. 17.00, Gästezimmer 410"
 msgstr ""
 
-#: geno/views.py:3741
+#: geno/views.py:3551
 msgid "X Nächte à Fr. 17.00, Gästezimmer 509"
 msgstr ""
 
-#: geno/views.py:3749
+#: geno/views.py:3559
 msgid ""
 "Vielen Dank für die Beitrittserklärung. Die Mitgliedschaft in der "
 "Genossenschaft ist verbunden mit dem Zeichnen von Anteilscheinen und einer "
@@ -1323,50 +1368,50 @@ msgid ""
 "Zahlungseingang folgt dann die Bestätigung der Mitgliedschaft."
 msgstr ""
 
-#: geno/views.py:3756
+#: geno/views.py:3566
 msgid "Beitrittsgebühr Genossenschaft"
 msgstr ""
 
-#: geno/views.py:3761
+#: geno/views.py:3571
 msgid "Zeichnung von 1 Anteilschein der Genossenschaft"
 msgstr ""
 
-#: geno/views.py:4067
+#: geno/views.py:3877
 msgid "Mietzinsrechnung erstellen"
 msgstr ""
 
-#: geno/views.py:4104
+#: geno/views.py:3914
 msgid "Rechnungen"
 msgstr ""
 
-#: geno/views.py:4113
+#: geno/views.py:3923
 #, python-format
 msgid "Ungültige Aktion: %s"
 msgstr ""
 
-#: geno/views.py:4146
+#: geno/views.py:3956
 msgid "Optionen"
 msgstr ""
 
-#: geno/views.py:4148
+#: geno/views.py:3958
 #, python-format
 msgid "Probelauf: %s"
 msgstr ""
 
-#: geno/views.py:4148
+#: geno/views.py:3958
 msgid "Ja"
 msgstr ""
 
-#: geno/views.py:4148
+#: geno/views.py:3958
 msgid "Nein"
 msgstr ""
 
-#: geno/views.py:4149
+#: geno/views.py:3959
 #, python-format
 msgid "Rechnungen bis: %s"
 msgstr ""
 
-#: importer/admin.py:48 report/views.py:80
+#: importer/admin.py:48
 msgid "Konfiguration"
 msgstr ""
 
@@ -1717,7 +1762,8 @@ msgstr ""
 "Wenn aktiviert, muss nur eine der obigen Einstellungen übereinstimmen. Wenn "
 "deaktiviert, müssen beide übereinstimmen."
 
-#: portal/models.py:210
+#: portal/models.py:210 report/models.py:232 report/models.py:338
+#: report/models.py:392 report/models.py:431
 msgid "Order"
 msgstr "Reihenfolge"
 
@@ -1764,9 +1810,96 @@ msgstr ""
 "registriert bist und ein neuer Benutzer zum ersten Mal darauf zugegriffen "
 "hat: {user_info}."
 
-#: report/templates/report/report_config.html:23
-msgid "Konfiguration speichern"
+#: report/models.py:233 report/models.py:339
+msgid "Order of the item in the report."
+msgstr "Reihenfolge der Report-Elemente."
+
+#: report/models.py:393 report/models.py:432
+msgid "Order of the field."
+msgstr "Reihenfolge der Felder."
+
+#: report/nk/bill.py:61
+msgid "No bill template provided. Please configure a bill template first."
 msgstr ""
+"Keine Rechnungsvorlage angegeben. Bitte konfigurieren Sie zuerst eine "
+"Rechnungsvorlage."
+
+#: report/nk/bill.py:208
+msgid "No bill template set."
+msgstr "Keine Rechnungsvorlage konfiguriert."
+
+#: report/nk/bill.py:623
+#, python-brace-format
+msgid "No invoice category with reference id {reference_id} ({name}) found."
+msgstr "Kein Rechnungstyp mit Referenz-ID {reference_id} ({name}) gefunden."
+
+#: report/nk/cost/base.py:274
+#, python-brace-format
+msgid "Unknown monthly weights '{key}' for cost '{cost_name}'"
+msgstr ""
+"Unbekannter monatlicher Gewichtungsschlüssel '{key}' für Kosten '{cost_name}'"
+
+#: report/nk/cost/base.py:284
+#, python-brace-format
+msgid "Monthly weight for month '{month}' not found for '{key}'"
+msgstr "Monatliche Gewichtung für Monat '{month}' nicht gefunden für '{key}'"
+
+#: report/nk/cost/vewa.py:60
+#, python-brace-format
+msgid "No total costs found for {cost_name}"
+msgstr "Kein Total der Kosten gefunden für {cost_name}"
+
+#: report/nk/cost/vewa.py:270 report/nk/cost/vewa.py:381
+#: report/nk/cost/vewa.py:477
+#, python-brace-format
+msgid "Invalid VEWA category: {category}"
+msgstr "Ungültige VEWA-Kategorie: {category}"
+
+#: report/nk/cost/vewa.py:471
+#, python-brace-format
+msgid "The base cost factor is not in the range 0.0 - 1.0: {factor}"
+msgstr "Der Basis-Kostenfaktor ist nicht im Bereich 0.0 - 1.0: {factor}"
+
+#: report/nk/cost/zev.py:395
+#, python-brace-format
+msgid "Unknown rate for correction: {tarif}"
+msgstr "Unbekannter Terif für die Korrektur: {tarif}"
+
+#: report/nk/measurement_data.py:110
+#, python-brace-format
+msgid "Duplicate header {title} in the measurement CSV file"
+msgstr "Doppelte Spalte {title} in der Messdaten CSV-Datei"
+
+#: report/nk/measurement_data.py:116
+#, python-brace-format
+msgid "Could not find header {title} in the measurement CSV file"
+msgstr "Konnte Spalte {title} in der Messdaten CSV-Datei nicht finden"
+
+#: report/nk/measurement_data.py:185
+msgid "Number of months in measurement data does not match the billing period."
+msgstr ""
+"Die Anzahl Monate der Messdaten stimmt nicht mit der Abrechnungsperiode "
+"überein."
+
+#: report/nk/measurement_data.py:216
+#, python-brace-format
+msgid "Unexpected month name {month} for period {period}"
+msgstr "Unerwarteter Monat {month} für Periode {period}"
+
+#: report/nk/measurement_data.py:295
+#, python-brace-format
+msgid "Unusual measurement period {period}"
+msgstr "Unübliche Messperiode {period}"
+
+#: report/nk/measurement_data.py:327
+#, python-brace-format
+msgid "Adding additional measurement for month index {month_index}"
+msgstr "Füge zusätzliche Messung zu Monat mit Index {month_index} hinzu"
+
+#: report/nk/measurement_data.py:373
+#, python-brace-format
+msgid "Invalid rental unit name '{name}' in the measurement data."
+msgstr "Ungültige Bezeichnung für Mietobjekt '{name}' in den Messdaten."
 
 #: report/templates/report/reportoutput_list.html:10
 msgid "Alle Daten als ZIP-Datei herunterladen"
@@ -1784,15 +1917,11 @@ msgstr ""
 msgid "Anzeige verlassen"
 msgstr ""
 
-#: report/views.py:78
-msgid "Report konfigurieren"
-msgstr ""
-
-#: report/views.py:141
+#: report/views.py:75
 msgid "Report: Resultate"
 msgstr ""
 
-#: report/views.py:143
+#: report/views.py:77
 msgid "Liste der Resultate"
 msgstr ""
 

@@ -4,16 +4,11 @@ from celery.result import AsyncResult
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.auth.decorators import login_required
-
-# from django.core.exceptions import ImproperlyConfigured
 from django.http import FileResponse, HttpResponse, HttpResponseRedirect
 from django.http.request import QueryDict
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
-from django.views.generic import FormView
 from django.views.generic.detail import BaseDetailView
-
-# from django.views.generic.base import View
 from django.views.generic.list import ListView
 
 from cohiva.views.admin import CohivaAdminViewMixin
@@ -21,7 +16,7 @@ from cohiva.views.generic import ZipDownloadView
 
 from .admin import ReportOutputAdmin
 from .forms import ReportConfigForm
-from .models import Report, ReportInputData, ReportInputField, ReportOutput
+from .models import Report, ReportOutput
 from .tasks import generate_nk_report, regenerate_nk_output, test_task
 
 
@@ -70,67 +65,6 @@ class ReportViewMixin(CohivaAdminViewMixin):
         context["is_popup"] = True
         context["back_url"] = self.back_url
         return context
-
-
-class ReportConfigView(ReportViewMixin, FormView):
-    template_name = "report/report_config.html"
-    form_class = ReportConfigForm
-    title = _("Report konfigurieren")
-
-    step_title = _("Konfiguration")
-    form_action = reverse_lazy("report:report-config")
-    back_url = reverse_lazy("report:report-config")  # No back button on step 1
-    permission_required = "report.report_change"
-    last_step = False
-
-    def get_initial(self):
-        initial = super().get_initial()
-        if self.report:
-            for field in ReportInputData.objects.filter(report=self.report):
-                if field.name.field_type == "bool":
-                    initial[f"report_input_{field.name.id}"] = field.value.lower() in [
-                        "true",
-                        "1",
-                        "yes",
-                    ]
-                elif field.name.field_type == "file" and field.value.startswith("filer:"):
-                    initial[f"report_input_{field.name.id}"] = int(field.value[6:])
-                else:
-                    initial[f"report_input_{field.name.id}"] = field.value
-        return initial
-
-    def get_form_kwargs(self):
-        kwargs = super().get_form_kwargs()
-        kwargs["report"] = self.report
-        return kwargs
-
-    # def get_context_data(self, **kwargs):
-    #    kwargs['report'] = self.report
-    #    return super().get_context_data(**kwargs)
-
-    def save(self, values):
-        for key in values:
-            if key.startswith("report_input_"):
-                field_id = int(key[13:])
-                field = ReportInputField.objects.get(id=field_id)
-                if values[key] is None:
-                    new_value = ""
-                elif field.field_type == "file":
-                    new_value = f"filer:{values[key].id}"
-                else:
-                    new_value = str(values[key])
-                try:
-                    data = ReportInputData.objects.get(name=field, report=self.report)
-                except ReportInputData.DoesNotExist:
-                    data = ReportInputData(name=field, report=self.report, value="")
-                if data.value != new_value:
-                    # print(f"Save: {field.name}: {data.value} => {new_value}")
-                    data.value = new_value
-                    data.save()
-
-    def form_valid(self, form):
-        self.save(form.cleaned_data)
-        return HttpResponseRedirect(f"/admin/report/report/{self.report.id}/change")
 
 
 class ReportOutputView(ReportViewMixin, ListView):
@@ -225,10 +159,10 @@ def generate_report(request, report_id=None, dry_run=True):
             f"Fehler: Erstellung des Reports wurde bereits gestartet (state={report.state}).",
         )
         return HttpResponseRedirect(f"/admin/report/report/{report.id}/change/")
-    if report.report_type.name != "Nebenkostenabrechnung":
+    if report.report_configuration.report_type != "NK":
         messages.error(
             request,
-            f"Fehler: Erstellung von Reports des Typs '{report.report_type.name}' ist (noch) nicht unterstützt.",
+            f"Fehler: Erstellung von Reports des Typs '{report.report_configuration.report_type}' ist (noch) nicht unterstützt.",
         )
         return HttpResponseRedirect(f"/admin/report/report/{report.id}/change/")
     # generate_nk_report.delay_on_commit(report_id,dry_run=dry_run)
@@ -264,9 +198,7 @@ def regenerate_output(request, report_id, output_id):
 
     regen_type = regeneration_data.get("type")
     if regen_type == "nk_bills" and "contract_id" in regeneration_data:
-        res = regenerate_nk_output.delay(
-            "contract_bill", output.report.id, regeneration_data["contract_id"]
-        )
+        res = regenerate_nk_output.delay("contract_bill", output.report.id, regeneration_data)
     else:
         messages.error(
             request,
