@@ -9,7 +9,7 @@
 #                                         Version: v1.6.0-SNAPSHOT
 ###################################
 set -euo pipefail
-shopt -s inherit_errexit || { echo >&2 "please update to bash 5, see errors above" && exit 1; }
+shopt -s inherit_errexit || { echo >&2 "ERROR: inherit_errexit requires bash version >=4.4" && exit 1; }
 unset CDPATH
 COHIVA_LATEST_VERSION="v1.5.6"
 if ! [[ -v scriptsDir ]]; then
