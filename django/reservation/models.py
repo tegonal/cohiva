@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 
 from cohiva.utils.settings import get_default_app_sender
 from geno.models import Address, ContentTemplate, Contract, GenoBase, RentalUnit
+from portal.models import UserRole
 
 logger = logging.getLogger("reservation")
 
@@ -24,16 +25,6 @@ RESERVATION_STATE_CHOICES = (
     ("deleted", "Gelöscht"),
 )
 
-RESERVATIONTYPE_ROLE_CHOICES = (
-    ("user", "Alle aktiven Benutzer:innen"),
-    ("member", "Alle Mitglieder"),
-    ("renter", "Alle Mieter:innen"),
-    ("community", "Alle in der Siedlung"),
-    ## TODO?: Add tenants per building dynamically...
-    ## and/or allow more dynamic group configuration: Add lists of groups here.
-    ## And make groups either manually or automatically (renters, tenants...)
-)
-
 
 class ReservationType(GenoBase):
     name = models.CharField("Reservationstyp", max_length=50, unique=True)
@@ -43,8 +34,10 @@ class ReservationType(GenoBase):
     summary_required = models.BooleanField(
         "Text mit Anlass/Grund der Reservation benötigt?", default=False
     )
-    required_role = models.CharField(
-        "Verfügbar für", default="renter", choices=RESERVATIONTYPE_ROLE_CHOICES, max_length=30
+    required_role = models.ForeignKey(
+        UserRole,
+        on_delete=models.RESTRICT,
+        verbose_name="Verfügbar für",
     )
     confirmation_email_template = models.ForeignKey(
         ContentTemplate,

@@ -459,21 +459,24 @@ class QRBill(APIView):
 
 
 def get_capabilities(request, capabilities):
-    capabilities["features"] = []
+    caps = set()
     if hasattr(request.user, "address"):
         roles = request.user.address.get_roles()
-        if "user" in roles:
-            capabilities["features"].append("calendar")
-            capabilities["features"].append("reservation")
-        if "member" in roles or "renter" in roles:
-            capabilities["features"].append("chat")
-            capabilities["features"].append("cloud")
-        if "renter" in roles:
-            capabilities["features"].append("report")
-            capabilities["features"].append("docs")
-            capabilities["features"].append("energy-monitoring")
-        if "community" in roles or "renter" in roles:
-            capabilities["features"].append("chat_community")
+        for role in roles:
+            if role.base_role == "user":
+                caps.add("calendar")
+                caps.add("reservation")
+            elif role.base_role == "member":
+                caps.add("chat")
+                caps.add("cloud")
+            elif role.base_role == "renter":
+                caps.add("report")
+                caps.add("docs")
+                caps.add("energy-monitoring")
+                caps.add("chat_community")
+            elif role.base_role == "community":
+                caps.add("chat_community")
+    capabilities["features"] = list(caps)
     return
 
 
