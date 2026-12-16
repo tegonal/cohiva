@@ -91,7 +91,6 @@ Example for Debian 11 (should work on most Debian/Ubuntu based systems):
     sudo apt install libjpeg-dev
     sudo apt install libheif-dev
     sudo apt install libffi-dev
-    sudo apt install xmlsec1              ## for SAML 2.0 IDP
     sudo apt install libreoffice-writer   ## (or libreoffice-writer-nogui, required for PDF generation)
     sudo apt install gettext              ## (optional, needed to update translations)
 
@@ -207,7 +206,7 @@ GRANT ALL PRIVILEGES ON `test_cohiva_django_test`.* TO 'cohiva'@'localhost';  --
 
 2. Edit `cohiva/base_config.py` and adjust at least `INSTALL_DIR` (e.g. `/var/www/cohiva-demo`).
 
-3. Run `./setup.py` again to populate `INSTALL_DIR`. It will ask for information to create a certificate for the SAML2 authentication.
+3. Run `./setup.py` again to populate `INSTALL_DIR`.
     
 4. (If required) Add custom settings to `cohiva/settings.py` or `cohiva/settings_production.py` (production-only settings, wich overwrites the basic in `settings.py` for the production environment). For config options and default values see `cohiva/settings*_defaults.py`.
 
@@ -309,12 +308,10 @@ docker compose -f docker-compose.dev.yml up -d
 
 ## Advanced configuration
 
-### Oauth2 and SAML2
+### Oauth2
 
 `setup.py` will automatically create keys in:
 
-    cohiva/saml2/private.key
-    cohiva/saml2/public.pem
     cohiva/oauth2/oidc.key
 
 ### Custom website

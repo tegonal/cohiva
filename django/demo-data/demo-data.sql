@@ -16,8 +16,6 @@
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
-DROP VIEW IF EXISTS geno_TenantsView;
-
 --
 -- Table structure for table `auth_group`
 --
@@ -1156,8 +1154,6 @@ INSERT INTO `django_content_type` VALUES (101,'credit_accounting','transaction')
 INSERT INTO `django_content_type` VALUES (103,'credit_accounting','useraccountsetting');
 INSERT INTO `django_content_type` VALUES (99,'credit_accounting','vendor');
 INSERT INTO `django_content_type` VALUES (100,'credit_accounting','vendoradmin');
-INSERT INTO `django_content_type` VALUES (87,'djangosaml2idp','persistentid');
-INSERT INTO `django_content_type` VALUES (86,'djangosaml2idp','serviceprovider');
 INSERT INTO `django_content_type` VALUES (35,'easy_thumbnails','source');
 INSERT INTO `django_content_type` VALUES (36,'easy_thumbnails','thumbnail');
 INSERT INTO `django_content_type` VALUES (37,'easy_thumbnails','thumbnaildimensions');
@@ -1305,8 +1301,6 @@ INSERT INTO `django_migrations` VALUES (17,'authtoken','0001_initial','2024-10-0
 INSERT INTO `django_migrations` VALUES (18,'authtoken','0002_auto_20160226_1747','2024-10-08 14:27:37.284160');
 INSERT INTO `django_migrations` VALUES (19,'authtoken','0003_tokenproxy','2024-10-08 14:27:37.396253');
 INSERT INTO `django_migrations` VALUES (20,'corsheaders','0001_initial','2024-10-08 14:27:37.640706');
-INSERT INTO `django_migrations` VALUES (124,'djangosaml2idp','0001_initial','2024-10-08 14:30:18.244043');
-INSERT INTO `django_migrations` VALUES (125,'djangosaml2idp','0002_persistent_id','2024-10-08 14:30:19.008386');
 INSERT INTO `django_migrations` VALUES (126,'easy_thumbnails','0001_initial','2024-10-08 14:30:21.101578');
 INSERT INTO `django_migrations` VALUES (127,'easy_thumbnails','0002_thumbnaildimensions','2024-10-08 14:30:22.812589');
 INSERT INTO `django_migrations` VALUES (128,'filer','0001_initial','2024-10-08 14:30:26.200372');
@@ -1589,78 +1583,6 @@ LOCK TABLES `django_site` WRITE;
 /*!40000 ALTER TABLE `django_site` DISABLE KEYS */;
 INSERT INTO `django_site` VALUES (1,'example.com','example.com');
 /*!40000 ALTER TABLE `django_site` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
--- Table structure for table `djangosaml2idp_persistentid`
---
-
-DROP TABLE IF EXISTS `djangosaml2idp_persistentid`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `djangosaml2idp_persistentid` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `persistent_id` char(32) NOT NULL,
-  `created` datetime(6) NOT NULL,
-  `sp_id` int(11) NOT NULL,
-  `user_id` int(11) NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `unique_ids_per_sp` (`sp_id`,`persistent_id`),
-  UNIQUE KEY `unique_users_per_sp` (`sp_id`,`user_id`),
-  KEY `djangosaml2idp_persistentid_user_id_b2f3e033_fk_auth_user_id` (`user_id`),
-  CONSTRAINT `djangosaml2idp_persi_sp_id_83e91899_fk_djangosam` FOREIGN KEY (`sp_id`) REFERENCES `djangosaml2idp_serviceprovider` (`id`),
-  CONSTRAINT `djangosaml2idp_persistentid_user_id_b2f3e033_fk_auth_user_id` FOREIGN KEY (`user_id`) REFERENCES `auth_user` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `djangosaml2idp_persistentid`
---
-
-LOCK TABLES `djangosaml2idp_persistentid` WRITE;
-/*!40000 ALTER TABLE `djangosaml2idp_persistentid` DISABLE KEYS */;
-/*!40000 ALTER TABLE `djangosaml2idp_persistentid` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
--- Table structure for table `djangosaml2idp_serviceprovider`
---
-
-DROP TABLE IF EXISTS `djangosaml2idp_serviceprovider`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `djangosaml2idp_serviceprovider` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `dt_created` datetime(6) NOT NULL,
-  `dt_updated` datetime(6) DEFAULT NULL,
-  `entity_id` varchar(255) NOT NULL,
-  `pretty_name` varchar(255) NOT NULL,
-  `description` longtext NOT NULL,
-  `metadata_expiration_dt` datetime(6) NOT NULL,
-  `remote_metadata_url` varchar(512) NOT NULL,
-  `local_metadata` longtext NOT NULL,
-  `active` tinyint(1) NOT NULL,
-  `_processor` varchar(256) NOT NULL,
-  `_attribute_mapping` longtext NOT NULL,
-  `_nameid_field` varchar(64) NOT NULL,
-  `_sign_response` tinyint(1) DEFAULT NULL,
-  `_sign_assertion` tinyint(1) DEFAULT NULL,
-  `_signing_algorithm` varchar(256) DEFAULT NULL,
-  `_digest_algorithm` varchar(256) DEFAULT NULL,
-  `_encrypt_saml_responses` tinyint(1) DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `entity_id` (`entity_id`),
-  KEY `djangosaml2_entity__5fb9e3_idx` (`entity_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `djangosaml2idp_serviceprovider`
---
-
-LOCK TABLES `djangosaml2idp_serviceprovider` WRITE;
-/*!40000 ALTER TABLE `djangosaml2idp_serviceprovider` DISABLE KEYS */;
-/*!40000 ALTER TABLE `djangosaml2idp_serviceprovider` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
