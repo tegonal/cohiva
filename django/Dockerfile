@@ -12,7 +12,7 @@ RUN pip install uv
 
 # Install dependencies
 WORKDIR /cohiva
-COPY pyproject.toml uv.lock /cohiva/
+COPY . .
 # Disable development dependencies
 ENV UV_NO_DEV=1
 # Sync directly into the system python environment
@@ -23,7 +23,13 @@ RUN uv sync --locked
 RUN find /usr/local/lib -type d -name '__pycache__' -exec rm -rf {} + && \
     find /usr/local/lib -type f -name '*.dist-info' -exec rm -rf {} +
 
-# Runtime stage
+# Remove unnecessary stuff from /cohiva
+RUN rm -rf .venv* demo-data *.log && \
+    find . -type d -name '__pycache__' -exec rm -rf {} +
+
+#################
+# Runtime stage #
+#################
 FROM python:3.13-slim-bookworm AS cohiva-platform-os
 
 # Set environment variables to ensure LibreOffice runs in headless mode
@@ -35,20 +41,23 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # Install runtime dependencies
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends xmlsec1 libreoffice-writer-nogui mariadb-client locales media-types fonts-lato fonts-liberation rsync && \
+    apt-get install -y --no-install-recommends libreoffice-writer-nogui mariadb-client locales media-types fonts-lato fonts-liberation rsync && \
     apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* && \
+    rm -f /usr/bin/mariadb* /usr/bin/resolve_stack_dump /usr/bin/perror /usr/bin/my_print_defaults && \
+    sed -i '/^#.*de_CH.UTF-8/s/^# *//' /etc/locale.gen && locale-gen de_CH.UTF-8 && update-locale LANG=de_CH.UTF-8
 
 # Set locale to de_CH.UTF-8
-RUN sed -i '/^#.*de_CH.UTF-8/s/^# *//' /etc/locale.gen && locale-gen de_CH.UTF-8 && update-locale LANG=de_CH.UTF-8
 ENV LANG=de_CH.UTF-8 \
     LC_ALL=de_CH.UTF-8
 
 FROM cohiva-platform-os AS cohiva-platform-django
 
-WORKDIR /cohiva
 COPY --from=builder /usr/local /usr/local
-COPY . .
+COPY --from=builder /cohiva /cohiva
+
+WORKDIR /cohiva
+
 # optional gunicorn tuning vars
 ENV GUNICORN_WORKERS=2
 ENV GUNICORN_BIND=0.0.0.0:8000
