@@ -1218,7 +1218,7 @@ class DocumentProcessTest(GenoAdminTestCase):
         self.assertResultCount(ret, 0, 0, 1)
         self.assertInResults(
             ret["errors"],
-            "Fehler beim Erstellen der Dokumente für Testname, Firstname <noskip@example.com>: "
+            "Fehler beim Erstellen der Dokumente für Testname, Firstname &lt;noskip@example.com&gt;: "
             "Fehler beim Erstellen des Kontoauszugs: Test Exception",
         )
 
