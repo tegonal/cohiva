@@ -61,24 +61,6 @@ CSRF_TRUSTED_ORIGINS = [
     "https://" + cbc.PROD_HOSTNAME + "." + cbc.DOMAIN,
 ]
 
-if "portal" in cbc.FEATURES:
-    # Adjust SAML2 URLs
-    import saml2
-
-    from .settings import SAML_IDP_CONFIG
-
-    SAML_IDP_CONFIG["entityid"] = "%s/idp/metadata/" % BASE_URL
-    SAML_IDP_CONFIG["service"]["idp"]["endpoints"] = {
-        "single_sign_on_service": [
-            ("%s/idp/sso/post/" % BASE_URL, saml2.BINDING_HTTP_POST),
-            ("%s/idp/sso/redirect/" % BASE_URL, saml2.BINDING_HTTP_REDIRECT),
-        ],
-        "single_logout_service": [
-            ("%s/idp/slo/post/" % BASE_URL, saml2.BINDING_HTTP_POST),
-            ("%s/idp/slo/redirect/" % BASE_URL, saml2.BINDING_HTTP_REDIRECT),
-        ],
-    }
-
 # Protect importing (overwrite default value true)
 ALLOW_IMPORT = False
 
