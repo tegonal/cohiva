@@ -1,12 +1,12 @@
 import copy
-from enum import Enum
+from enum import StrEnum
 
 from django.contrib import admin
 from django.contrib.auth.decorators import login_required
 from django.utils.decorators import classonlymethod
 
 
-class ResponseVariant(str, Enum):
+class ResponseVariant(StrEnum):
     """Display variants for response items in templates.
 
     These control how response items are styled in the UI:
