@@ -990,22 +990,27 @@ def rocket_chat_process_autorespond(data, webhook_name):
     #  "text": "Test1",
     #  "siteUrl": "https://chat.example.com"
     # }
+    user_name = data.get("user_name")
+    input_text = data.get("text")
+    url = data.get("siteUrl")
     if webhook_name in getattr(settings, "ROCKETCHAT_WEBHOOK_AUTORESPONDER", {}):
-        logger.info(f"Sent {webhook_name} to {data['user_name']} on {data['siteUrl']}")
+        logger.info(f"Sent {webhook_name} to {user_name} on {url}")
         send_info_mail(
             "rocket.chat webhook - autoresponder",
-            f"Sent {webhook_name} to {data['user_name']} on {data['siteUrl']}. Message was: {data['text']}",
+            f"Sent {webhook_name} to {user_name} on {url}. Message was: {input_text}",
         )
         return JsonResponse(
             {"text": settings.ROCKETCHAT_WEBHOOK_AUTORESPONDER[webhook_name]["text"]}
         )
     else:
         logger.warning(
-            f"No autorespond message configured for {webhook_name}. Not sending a response to {data['user_name']} on {data['siteUrl']}."
+            f"No autorespond message configured for {webhook_name}. Not sending a response to "
+            f"{user_name} on {url}."
         )
         send_error_mail(
             "rocket.chat webhook - autoresponder",
-            f"No autorespond message configured for {webhook_name}. Not sending a response to {data['user_name']} on {data['siteUrl']}. Message was: {data['text']}",
+            f"No autorespond message configured for {webhook_name}. Not sending a response to "
+            f"{user_name} on {url}. Message was: {input_text}",
         )
         return JsonResponse(
             {"status": "NOACTION", "reason": "No autoresponder message configured."}
