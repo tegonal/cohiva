@@ -107,10 +107,21 @@ def load(force=False, no_docker=False):
         base_cmd = f"mysql -h{s.db_host} -p{s.db_pass} -u{s.db_user}"
     else:
         base_cmd = f"docker exec -i cohiva-dev-mariadb mariadb -p{s.db_pass} -u{s.db_user}"
+    # Start with a clean database
+    cmd = f'echo "DROP DATABASE {s.test_db}; CREATE DATABASE {s.test_db};" | {base_cmd}'
+    run_cmd(cmd, shell=True)
+    # Load data fixture
     cmd = f"{base_cmd} {s.test_db} < {s.demodata_dir}/{s.demodata_prefix}.sql"
     run_cmd(cmd, shell=True)
     gnucash_sql_file = f"{s.demodata_dir}/{s.demodata_prefix}-gnucash.sql"
     if os.path.exists(gnucash_sql_file):
+        # Start with a clean database
+        cmd = (
+            f'echo "DROP DATABASE {s.test_db_gnucash}; '
+            f'CREATE DATABASE {s.test_db_gnucash};" | {base_cmd}'
+        )
+        run_cmd(cmd, shell=True)
+        # Load data fixture
         cmd = f"{base_cmd} {s.test_db_gnucash} < {gnucash_sql_file}"
         run_cmd(cmd, shell=True)
     else:

@@ -14,7 +14,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-DEFAULT_VENV_PATH="$HOME/.venv/cohiva-dev"
+DEFAULT_VENV_PATH=".venv"
 DEFAULT_INSTALL_DIR="$HOME/cohiva-dev-data"
 
 print_header() {
@@ -83,6 +83,22 @@ check_docker() {
     print_info "Docker is installed and running"
 }
 
+find_supported_python_versions() {
+    PYTHON_MAJOR_VERSION=$(grep "^requires-python = \"" pyproject.toml | grep -oP ">=\d+.\d+" | cut -c 3- | cut -d. -f1)
+    PYTHON_MINOR_VERSION_MIN=$(grep "^requires-python = \"" pyproject.toml | grep -oP ">=\d+.\d+" | cut -c 3- | cut -d. -f2)
+    PYTHON_MINOR_VERSION_MAX=$(grep "^requires-python = \"" pyproject.toml | grep -oP "<\d+.\d+" | cut -c 2- | cut -d. -f2)
+    if [ -z "$PYTHON_MAJOR_VERSION" -o -z "$PYTHON_MINOR_VERSION_MIN" ] ; then
+        print_error "Could not get supported python versions from pyproject.toml"
+        exit 1
+    fi
+    if [ "$PYTHON_MINOR_VERSION_MAX" ] ; then
+        # Max. minor version is one less than specified with "<x.y"
+        ((PYTHON_MINOR_VERSION_MAX--))
+    else
+        PYTHON_MINOR_VERSION_MAX=999
+    fi
+}
+
 # Find all available Python binaries
 find_python_binaries() {
     print_step "Searching for Python installations..."
@@ -134,7 +150,7 @@ find_python_binaries() {
         for dir in /usr/bin /usr/local/bin; do
             if [ -d "$dir" ]; then
                 for py_bin in "$dir"/python*; do
-                    if [ -f "$py_bin" ] && [ -x "$py_bin" ]; then
+                    if [ -f "$py_bin" ] && [ -x "$py_bin" ] && ! [[ "$py_bin" == *"config" ]] ; then
                         candidates+=("$(basename "$py_bin")")
                     fi
                 done
@@ -193,8 +209,8 @@ find_python_binaries() {
         local major=$(echo "$version" | cut -d. -f1)
         local minor=$(echo "$version" | cut -d. -f2)
 
-        # Only include Python 3.x
-        if [ "$major" -eq 3 ]; then
+        # Only include Python matching the required major version
+        if [ "$major" -eq "${PYTHON_MAJOR_VERSION}" ]; then
             PYTHON_BINARIES+=("$cmd")
             PYTHON_VERSIONS+=("$version")
             PYTHON_PATHS+=("$full_path")
@@ -203,12 +219,7 @@ find_python_binaries() {
     done
 
     if [ ${#PYTHON_BINARIES[@]} -eq 0 ]; then
-        print_error "No Python 3.x installation found"
-        if [ "$OS" = "macos" ]; then
-            echo "Install with: brew install python@3.11"
-        else
-            echo "Install with: sudo apt install python3.11 python3.11-venv python3.11-dev"
-        fi
+        print_error "No Python ${PYTHON_MAJOR_VERSION}.x installation found"
         exit 1
     fi
 
@@ -234,7 +245,7 @@ select_python() {
         local status=""
         local is_valid=false
 
-        if [ "$major" -eq 3 ] && [ "$minor" -ge 11 ]; then
+        if [ "$major" -eq ${PYTHON_MAJOR_VERSION} ] && [ "$minor" -ge ${PYTHON_MINOR_VERSION_MIN} ] && [ "$minor" -le ${PYTHON_MINOR_VERSION_MAX} ] ; then
             status="${GREEN}✓ Supported${NC}"
             is_valid=true
             valid_options+=("$i")
@@ -243,7 +254,7 @@ select_python() {
                 status="${GREEN}✓ Recommended${NC}"
             fi
         else
-            status="${YELLOW}⚠ Too old (Python 3.11+ required)${NC}"
+            status="${YELLOW}⚠ Not supported (Python ${PYTHON_MAJOR_VERSION}.${PYTHON_MINOR_VERSION_MIN}-${PYTHON_MAJOR_VERSION}.${PYTHON_MINOR_VERSION_MAX} required)${NC}"
         fi
 
         local num=$((i + 1))
@@ -254,12 +265,7 @@ select_python() {
     done
 
     if [ ${#valid_options[@]} -eq 0 ]; then
-        print_error "No Python 3.11+ installation found"
-        if [ "$OS" = "macos" ]; then
-            echo "Install with: brew install python@3.11"
-        else
-            echo "Install with: sudo apt install python3.11 python3.11-venv python3.11-dev"
-        fi
+        print_error "No Python ${PYTHON_MAJOR_VERSION}.${PYTHON_MINOR_VERSION_MIN}-${PYTHON_MAJOR_VERSION}.${PYTHON_MINOR_VERSION_MAX} installation found"
         exit 1
     fi
 
@@ -293,11 +299,6 @@ select_python() {
     local selected_version="${PYTHON_VERSIONS[$idx]}"
     local major=$(echo "$selected_version" | cut -d. -f1)
     local minor=$(echo "$selected_version" | cut -d. -f2)
-
-    if [ "$major" -lt 3 ] || { [ "$major" -eq 3 ] && [ "$minor" -lt 11 ]; }; then
-        print_error "Python 3.11+ is required, but you selected $selected_version"
-        exit 1
-    fi
 
     SELECTED_PYTHON="${PYTHON_PATHS[$idx]}"
     PYTHON_VERSION="${PYTHON_VERSIONS[$idx]}"
@@ -378,6 +379,7 @@ main() {
     fi
 
     # Find and select Python
+    find_supported_python_versions
     find_python_binaries
     select_python
 

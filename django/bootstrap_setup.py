@@ -954,7 +954,7 @@ def main():
     )
     parser.add_argument(
         "--venv",
-        default=os.path.expanduser("~/.venv/cohiva-dev"),
+        default=os.path.expanduser(".venv"),
         help="Path for virtual environment",
     )
     parser.add_argument(
