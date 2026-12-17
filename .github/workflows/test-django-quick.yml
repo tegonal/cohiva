@@ -81,5 +81,5 @@ jobs:
             -e COVERAGE=false \
             -e SKIP_SLOW=true \
             cohiva:test \
-            sh -c "cp /cohiva/cohiva/base_config_for_tests.py /cohiva/cohiva/base_config.py && /cohiva/setup.py --use-default-certs && /cohiva/run-tests.sh"
+            sh -c "cp /cohiva/cohiva/base_config_for_tests.py /cohiva/cohiva/base_config.py && /cohiva/setup.py && /cohiva/run-tests.sh"
           exit $?
