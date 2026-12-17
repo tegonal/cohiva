@@ -44,7 +44,6 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends libreoffice-writer-nogui mariadb-client locales media-types fonts-lato fonts-liberation rsync && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \
-    rm -f /usr/bin/mariadb* /usr/bin/resolve_stack_dump /usr/bin/perror /usr/bin/my_print_defaults && \
     sed -i '/^#.*de_CH.UTF-8/s/^# *//' /etc/locale.gen && locale-gen de_CH.UTF-8 && update-locale LANG=de_CH.UTF-8
 
 # Set locale to de_CH.UTF-8
