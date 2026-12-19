@@ -31,9 +31,19 @@ urlpatterns = [
     ## Secure downloads for django-filer
     path("", include("filer.server.urls")),
     # Coviva core
-    path("admin/", admin.site.urls),
     path("geno/", include("geno.urls")),
 ]
+
+if getattr(settings, "OIDC_ENABLED", False):
+    from cohiva.oidc import oidc_admin_login_redirect
+
+    if not getattr(settings, "LOCAL_LOGIN_ENABLED", True):
+        urlpatterns.append(
+            path("admin/login/", oidc_admin_login_redirect, name="oidc-admin-login")
+        )
+    urlpatterns.append(path("oidc/", include("mozilla_django_oidc.urls")))
+
+urlpatterns.append(path("admin/", admin.site.urls))
 
 if "reservation" in settings.COHIVA_FEATURES:
     from reservation import views as reservation_views

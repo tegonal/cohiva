@@ -39,6 +39,7 @@ django-filer
 ## Authentication providers
 django-oauth-toolkit >= 3.3.0
 requests-oauthlib
+mozilla-django-oidc >= 5.0.0
 djangosaml2idp  # currently requires cryptography<44 through pysaml2 and pyopenssl. As soon as that is fixed,
                 # cryptography should be upgraded!
                 # https://github.com/IdentityPython/pysaml2/pull/977

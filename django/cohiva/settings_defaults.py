@@ -187,9 +187,44 @@ if "portal" in cbc.FEATURES:
         },
     }
 
-AUTHENTICATION_BACKENDS = (
-    "django.contrib.auth.backends.ModelBackend",  ## Django default
-)
+## External OIDC authentication (e.g., Authentik, Keycloak)
+LOCAL_LOGIN_ENABLED = getattr(cbc, "LOCAL_LOGIN_ENABLED", True)
+OIDC_ENABLED = getattr(cbc, "OIDC_ENABLED", False)
+OIDC_RP_CLIENT_ID = ""
+OIDC_RP_CLIENT_SECRET = ""
+OIDC_RP_SIGN_ALGO = "RS256"
+OIDC_RP_SCOPES = "openid email profile"
+OIDC_OP_AUTHORIZATION_ENDPOINT = ""
+OIDC_OP_TOKEN_ENDPOINT = ""
+OIDC_OP_USER_ENDPOINT = ""
+OIDC_OP_JWKS_ENDPOINT = ""
+OIDC_OP_LOGOUT_ENDPOINT = ""
+OIDC_STORE_ACCESS_TOKEN = False
+OIDC_STORE_ID_TOKEN = False
+OIDC_GROUPS_CLAIM = "groups"
+OIDC_SYNC_GROUPS = True
+OIDC_CREATE_GROUPS = True
+OIDC_MIRROR_GROUPS = True
+OIDC_MIRROR_GROUPS_EXCEPT = []
+OIDC_STAFF_GROUPS = []
+OIDC_SUPERUSER_GROUPS = []
+OIDC_LOGIN_BUTTON_TEXT = "Login with Single-Sign-On"
+
+if OIDC_ENABLED:
+    ## RP-initiated logout: keep the id_token in the session so it can be sent
+    ## as id_token_hint to the OP's end-session endpoint, and register the URL
+    ## builder used by mozilla_django_oidc's OIDCLogoutView (mounted at
+    ## /oidc/logout/). cohiva.oidc.op_logout_url falls back to
+    ## LOGOUT_REDIRECT_URL when OIDC_OP_LOGOUT_ENDPOINT is not set or the user
+    ## did not log in via OIDC.
+    OIDC_STORE_ID_TOKEN = True
+    OIDC_OP_LOGOUT_URL_METHOD = "cohiva.oidc.op_logout_url"
+
+AUTHENTICATION_BACKENDS = ()
+if LOCAL_LOGIN_ENABLED or not OIDC_ENABLED:
+    AUTHENTICATION_BACKENDS += ("django.contrib.auth.backends.ModelBackend",)  ## Django default
+if OIDC_ENABLED:
+    AUTHENTICATION_BACKENDS += ("cohiva.oidc.CohivaOIDCAuthenticationBackend",)
 if "portal" in cbc.FEATURES:
     AUTHENTICATION_BACKENDS += (
         "oauth2_provider.backends.OAuth2Backend",
@@ -228,6 +263,7 @@ INSTALLED_APPS = (
     "easy_thumbnails",
     "cohiva.apps.CohivaFilerConfig",
     "auditlog",
+    "mozilla_django_oidc",
 )
 if "api" in cbc.FEATURES:
     INSTALLED_APPS += (
@@ -946,6 +982,8 @@ if "portal" in cbc.FEATURES:
     LOGIN_URL = "/portal/login/"
 else:
     LOGIN_URL = "/admin/login/"
+    LOGIN_REDIRECT_URL = "/admin/"
+    LOGOUT_REDIRECT_URL = "/admin/"
 
 ## Alow import of data
 ALLOW_IMPORT = True

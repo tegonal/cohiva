@@ -248,6 +248,8 @@ matplotlib==3.10.6
     # via -r requirements.in
 mccabe==0.7.0
     # via pylint
+mozilla-django-oidc==5.0.2
+    # via -r requirements.in
 multidict==6.4.3
     # via
     #   aiohttp
@@ -309,6 +311,8 @@ pycountry==24.6.1
     # via -r requirements.in
 pycparser==2.22
     # via cffi
+pyjwt==2.15.1
+    # via mozilla-django-oidc
 pylint==4.0.9
     # via -r requirements.in
 pyopenssl==26.4.0
