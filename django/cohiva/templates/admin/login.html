@@ -1,0 +1,33 @@
+{% extends "admin/login.html" %}
+{% load i18n unfold %}
+
+{% block login_before %}
+    {% if COHIVA_OIDC_ENABLED %}
+        <div class="mb-6">
+            {% url 'oidc_authentication_init' as oidc_login_url %}
+            {% if request.GET.next %}
+                {% with next_param=request.GET.next|urlencode:"" %}
+                    {% with oidc_href=oidc_login_url|add:"?next="|add:next_param %}
+                        {% component "unfold/components/button.html" with href=oidc_href variant="primary" class="w-full" %}
+                            <span class="material-symbols-outlined text-sm">login</span>
+                            {{ COHIVA_OIDC_LOGIN_BUTTON_TEXT }}
+                        {% endcomponent %}
+                    {% endwith %}
+                {% endwith %}
+            {% else %}
+                {% component "unfold/components/button.html" with href=oidc_login_url variant="primary" class="w-full" %}
+                    <span class="material-symbols-outlined text-sm">login</span>
+                    {{ COHIVA_OIDC_LOGIN_BUTTON_TEXT }}
+                {% endcomponent %}
+            {% endif %}
+        </div>
+
+        <div class="relative flex items-center justify-center mb-6">
+            <div class="border-t border-base-200 dark:border-base-700 w-full"></div>
+            <span class="bg-white dark:bg-base-900 px-3 text-xs uppercase text-font-subtle-light dark:text-font-subtle-dark">
+                {% translate "oder" %}
+            </span>
+            <div class="border-t border-base-200 dark:border-base-700 w-full"></div>
+        </div>
+    {% endif %}
+{% endblock %}

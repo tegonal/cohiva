@@ -11,4 +11,9 @@ def baseconfig(request):
         "COHIVA_GENO_ID": settings.GENO_ID,
         "COHIVA_BASE_URL": settings.BASE_URL,
         "COHIVA_DEBUG": settings.DEBUG,
+        "COHIVA_OIDC_ENABLED": getattr(settings, "OIDC_ENABLED", False),
+        "COHIVA_LOCAL_LOGIN_ENABLED": getattr(settings, "LOCAL_LOGIN_ENABLED", True),
+        "COHIVA_OIDC_LOGIN_BUTTON_TEXT": getattr(
+            settings, "OIDC_LOGIN_BUTTON_TEXT", "Login with Single-Sign-On"
+        ),
     }
