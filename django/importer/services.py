@@ -112,7 +112,7 @@ class ExcelImporter:
         # Process data rows
         for row_idx, row in enumerate(rows[1:], start=2):
             row_data = {}
-            for header, value in zip(headers, row):
+            for header, value in zip(headers, row, strict=False):
                 if header:  # Skip columns without headers
                     row_data[str(header).strip()] = value
             if any(row_data.values()):  # Skip completely empty rows
@@ -190,7 +190,7 @@ class ExcelImporter:
         """Serialize row dictionary values for logging."""
         serialized = {}
         for key, value in row_data.items():
-            if isinstance(value, (datetime.date, datetime.datetime)):
+            if isinstance(value, datetime.date | datetime.datetime):
                 # datetime objects are not JSON serializable
                 serialized[key] = value.isoformat()
             else:

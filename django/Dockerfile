@@ -7,22 +7,29 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Install build dependencies
 RUN apt-get update && \
     apt-get install -y --no-install-recommends build-essential libmariadb-dev libfreetype-dev libjpeg-dev libheif-dev libffi-dev
+# Install uv
+RUN pip install uv
 
-# Install python dependencies in /usr/local/
+# Install dependencies
 WORKDIR /cohiva
-# Copy only the necessary files to improve build caching
-COPY requirements-docker.txt requirements.txt
-COPY install_dependencies.sh install.py ./
-COPY geno/python-sepa geno/python-sepa
-COPY cohiva/saml2/*.patch cohiva/saml2/
-RUN chmod +x ./install_dependencies.sh
-RUN ./install_dependencies.sh -e docker
+COPY . .
+# Disable development dependencies
+ENV UV_NO_DEV=1
+# Sync directly into the system python environment
+ENV UV_PROJECT_ENVIRONMENT=/usr/local
+RUN uv sync --locked
 
 # Remove unnecessary stuff from /usr/local/
 RUN find /usr/local/lib -type d -name '__pycache__' -exec rm -rf {} + && \
     find /usr/local/lib -type f -name '*.dist-info' -exec rm -rf {} +
 
-# Runtime stage
+# Remove unnecessary stuff from /cohiva
+RUN rm -rf .venv* demo-data *.log && \
+    find . -type d -name '__pycache__' -exec rm -rf {} +
+
+#################
+# Runtime stage #
+#################
 FROM python:3.13-slim-bookworm AS cohiva-platform-os
 
 # Set environment variables to ensure LibreOffice runs in headless mode
@@ -34,20 +41,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # Install runtime dependencies
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends xmlsec1 libreoffice-writer-nogui mariadb-client locales media-types fonts-lato fonts-liberation rsync && \
+    apt-get install -y --no-install-recommends libreoffice-writer-nogui mariadb-client locales media-types fonts-lato fonts-liberation rsync && \
     apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* && \
+    sed -i '/^#.*de_CH.UTF-8/s/^# *//' /etc/locale.gen && locale-gen de_CH.UTF-8 && update-locale LANG=de_CH.UTF-8
 
 # Set locale to de_CH.UTF-8
-RUN sed -i '/^#.*de_CH.UTF-8/s/^# *//' /etc/locale.gen && locale-gen de_CH.UTF-8 && update-locale LANG=de_CH.UTF-8
 ENV LANG=de_CH.UTF-8 \
     LC_ALL=de_CH.UTF-8
 
 FROM cohiva-platform-os AS cohiva-platform-django
 
-WORKDIR /cohiva
 COPY --from=builder /usr/local /usr/local
-COPY . .
+COPY --from=builder /cohiva /cohiva
+
+WORKDIR /cohiva
+
 # optional gunicorn tuning vars
 ENV GUNICORN_WORKERS=2
 ENV GUNICORN_BIND=0.0.0.0:8000

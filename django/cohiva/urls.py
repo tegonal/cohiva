@@ -76,7 +76,6 @@ if "portal" in settings.COHIVA_FEATURES:
         ## Auth
         path("o/authorize/", CohivaAuthorizationView.as_view(), name="authorize"),
         path("o/", include("oauth2_provider.urls", namespace="oauth2_provider")),
-        path("idp/", include("djangosaml2idp.urls")),
     ]
 else:
     urlpatterns += [

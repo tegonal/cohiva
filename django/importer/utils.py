@@ -203,7 +203,7 @@ def parse_decimal(value) -> Decimal | None:
     if value is None or value == "":
         return None
     try:
-        if isinstance(value, (Decimal, int, float)):
+        if isinstance(value, Decimal | int | float):
             return Decimal(str(value))
         if isinstance(value, str):
             value = (

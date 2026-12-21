@@ -42,24 +42,8 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS("Processed oauth2_provider."))
 
-    def convert_djangosaml2idp(self):
-        try:
-            from djangosaml2idp.models import PersistentId
-        except ImportError:
-            self.stdout.write(
-                self.style.WARNING("Skipping djangosaml2idp. Could not import all models.")
-            )
-            return
-
-        for model in apps.get_models():
-            if issubclass(model, PersistentId):
-                self.convert_field(model, "persistent_id")
-
-        self.stdout.write(self.style.SUCCESS("Processed djangosaml2idp."))
-
     def handle(self, **options):
         self.convert_oauth2_provider()
-        self.convert_djangosaml2idp()
         self.stdout.write(
             self.style.WARNING(
                 "Wagtail has its own conversion script. Please run that as well:\n"

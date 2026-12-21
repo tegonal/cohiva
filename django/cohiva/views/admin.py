@@ -1,12 +1,12 @@
 import copy
-from enum import Enum
+from enum import StrEnum
 
 from django.contrib import admin
 from django.contrib.auth.decorators import login_required
 from django.utils.decorators import classonlymethod
 
 
-class ResponseVariant(str, Enum):
+class ResponseVariant(StrEnum):
     """Display variants for response items in templates.
 
     These control how response items are styled in the UI:
@@ -47,14 +47,14 @@ class CohivaAdminViewMixin:
         return context
 
     def get_actions(self):
-        if not self.actions or not isinstance(self.actions, (list, tuple)):
+        if not self.actions or not isinstance(self.actions, list | tuple):
             return []
         actions = self.get_permitted_actions(copy.deepcopy(self.actions))
         return self.resolve_paths(actions)
 
     def resolve_paths(self, actions):
         for action in actions:
-            if "path" in action and isinstance(action["path"], (list, tuple)):
+            if "path" in action and isinstance(action["path"], list | tuple):
                 action["path"] = "".join([str(part) for part in action["path"]])
             if "items" in action:
                 action["items"] = self.resolve_paths(action["items"])
@@ -68,7 +68,7 @@ class CohivaAdminViewMixin:
                 if not action["items"]:
                     continue
             if "permission_required" in action:
-                if isinstance(action["permission_required"], (list, tuple)):
+                if isinstance(action["permission_required"], list | tuple):
                     if self.request.user.has_perms(action["permission_required"]):
                         permitted_actions.append(action)
                 else:

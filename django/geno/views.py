@@ -1472,7 +1472,7 @@ class DryRunActionView(CohivaAdminViewMixin, TemplateView):
         dry_run = self.is_dry_run()
         self.result = self.process_action(dry_run)
 
-        if isinstance(self.result, (FileResponse, HttpResponse)):
+        if isinstance(self.result, FileResponse | HttpResponse):
             return self.result
 
         return super().get(request, *args, **kwargs)
@@ -4218,7 +4218,7 @@ def rental_unit_list_create_documents(request, doc="mailbox"):
             if children_first_names:
                 if len(mietpartei) >= 10:
                     mietpartei = [mietpartei[0]] + [
-                        ", ".join(x) for x in zip(mietpartei[1::2], mietpartei[2::2])
+                        ", ".join(x) for x in zip(mietpartei[1::2], mietpartei[2::2], strict=False)
                     ]
                 mietpartei.append("Kinder: %s" % ", ".join(children_first_names))
 

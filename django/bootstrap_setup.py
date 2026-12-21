@@ -469,20 +469,24 @@ def setup_venv(python_path, venv_path):
 
 
 def install_dependencies(venv_path):
-    """Install Python dependencies."""
+    """Install Python dependencies using uv."""
     print_step("Installing Python dependencies...")
 
-    if not Path("install_dependencies.sh").exists():
-        print_error("install_dependencies.sh not found. Are you in the django directory?")
-        sys.exit(1)
+    uv_bin = venv_path / "bin" / "uv"
+    if not uv_bin.exists():
+        if check_command_exists("uv"):
+            uv_bin = Path("uv")
+        else:
+            print_step("Installing uv...")
+            pip_path = venv_path / "bin" / "pip"
+            run_command([str(pip_path), "install", "uv"])
+            uv_bin = venv_path / "bin" / "uv"
 
-    # Run install_dependencies.sh with the venv's Python
-    # Pass --yes flag to auto-confirm pip-sync during automated setup
     env = os.environ.copy()
     env["VIRTUAL_ENV"] = str(venv_path)
     env["PATH"] = f"{venv_path / 'bin'}:{env['PATH']}"
 
-    run_command(["./install_dependencies.sh", "--yes"], env=env)
+    run_command([str(uv_bin), "sync"], env=env)
     print_info("Dependencies installed")
 
 
@@ -559,35 +563,8 @@ def setup_config(install_dir, venv_path):
             base_config.write_text(content)
             print_info(f"INSTALL_DIR updated to: {install_dir}")
 
-    # Ask about certificate generation
-    print()
-    print_step("Certificate Generation")
-    print()
-    print("Cohiva needs SSL/TLS certificates for SAML2 authentication.")
-    print("Choose certificate generation method:")
-    print("  1. Quick setup with default values (recommended for development)")
-    print("     Country: CH, State: Zurich, City: Zurich")
-    print("     Organization: Cohiva Development, Common Name: localhost")
-    print("  2. Provide custom certificate information (interactive)")
-    print()
-
-    while True:
-        cert_choice = input("Select option [1-2, default: 1]: ").strip()
-
-        # Default to option 1
-        if not cert_choice:
-            cert_choice = "1"
-
-        if cert_choice in ["1", "2"]:
-            break
-        print_error("Invalid choice. Please enter 1 or 2.")
-
     # Run setup.py to create directories and keys
     setup_cmd = [str(python_path), "setup.py"]
-    if cert_choice == "1":
-        setup_cmd.append("--use-default-certs")
-        print()
-        print_info("Generating certificates with default values...")
 
     run_command(setup_cmd, env=env)
 
@@ -950,7 +927,7 @@ def main():
     )
     parser.add_argument(
         "--venv",
-        default=os.path.expanduser("~/.venv/cohiva-dev"),
+        default=os.path.expanduser(".venv"),
         help="Path for virtual environment",
     )
     parser.add_argument(

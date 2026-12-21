@@ -58,7 +58,7 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "This will remove:"
             echo "  - Generated config files (base_config.py, settings.py, etc.)"
-            echo "  - SAML2 and OAuth2 keys"
+            echo "  - OAuth2 keys"
             echo "  - Development data directories (django-test/, django-production/)"
             echo "  - Auto-activation files (.venv-path, .envrc)"
             echo "  - Environment file (.env)"
@@ -87,8 +87,6 @@ echo "  - cohiva/settings_production.py"
 echo "  - .env"
 echo ""
 echo "Keys and certificates:"
-echo "  - cohiva/saml2/private.key"
-echo "  - cohiva/saml2/public.pem"
 echo "  - cohiva/oauth2/oidc.key"
 echo ""
 echo "Data directories:"
@@ -151,8 +149,6 @@ print_info "Configuration files removed"
 
 # Remove keys
 print_step "Removing keys and certificates..."
-rm -f cohiva/saml2/private.key
-rm -f cohiva/saml2/public.pem
 rm -f cohiva/oauth2/oidc.key
 print_info "Keys removed"
 
