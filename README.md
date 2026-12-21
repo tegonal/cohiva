@@ -14,7 +14,7 @@
 | cohiva/formats/de/\_\_init\_\_.py                                                                      |        0 |        0 |    100% |           |
 | cohiva/formats/de/formats.py                                                                           |        5 |        0 |    100% |           |
 | cohiva/oauth\_validators.py                                                                            |       13 |        2 |     85% |    14, 29 |
-| cohiva/settings\_defaults.py                                                                           |      180 |        4 |     98% |64, 283, 295, 948 |
+| cohiva/settings\_defaults.py                                                                           |      172 |        4 |     98% |64, 209, 221, 874 |
 | cohiva/settings\_for\_tests.py                                                                         |       36 |        4 |     89% |     44-51 |
 | cohiva/storage.py                                                                                      |       14 |        5 |     64% |     25-31 |
 | cohiva/templatetags/\_\_init\_\_.py                                                                    |        0 |        0 |    100% |           |
@@ -25,7 +25,7 @@
 | cohiva/tests/test\_utils\_strings.py                                                                   |       24 |        0 |    100% |           |
 | cohiva/tests/test\_views.py                                                                            |      157 |        0 |    100% |           |
 | cohiva/ui.py                                                                                           |      152 |       15 |     90% |57, 91, 93, 105, 140, 143-144, 164-166, 175, 181-184, 218 |
-| cohiva/urls.py                                                                                         |       37 |        4 |     89% |60, 82, 120, 124 |
+| cohiva/urls.py                                                                                         |       37 |        4 |     89% |60, 81, 119, 123 |
 | cohiva/utils/\_\_init\_\_.py                                                                           |        0 |        0 |    100% |           |
 | cohiva/utils/countries.py                                                                              |       61 |        3 |     95% | 51-52, 61 |
 | cohiva/utils/pdf.py                                                                                    |       66 |        2 |     97% |    23, 44 |
@@ -244,7 +244,7 @@
 | reservation/tests/test\_views.py                                                                       |       10 |        2 |     80% |     21-22 |
 | reservation/urls.py                                                                                    |        4 |        0 |    100% |           |
 | reservation/views.py                                                                                   |      136 |      112 |     18% |22-201, 240-263 |
-| **TOTAL**                                                                                              | **26068** | **5667** | **78%** |           |
+| **TOTAL**                                                                                              | **26060** | **5667** | **78%** |           |
 
 
 ## Setup coverage badge
