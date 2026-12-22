@@ -34,7 +34,7 @@ dependencies = [
     "mysqlclient>=2.2.7",
     "openpyxl>=3.1.5",
     "piecash>=1.2.1",
-    "plotly<6.1",
+    "plotly<6.10",
     "pycountry>=24.6.1",
     "pypdf>=6.21.4",
     "qrbill>=1.1.0",
