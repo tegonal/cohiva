@@ -20,11 +20,11 @@ fi
 sourceOnce "$dir_of_tegonal_scripts/qa/run-shellcheck.sh"
 
 function customRunShellcheck() {
-	declare srcDir="$scriptsDir/../src"
-
+	local -r djangoDir="$projectDir/django"
+	local -r pwaDir="$projectDir/pwa"
 	# shellcheck disable=SC2034   # is passed by name to runShellcheck
-	declare -a dirs=("$scriptsDir")
-	declare sourcePath="$srcDir:$scriptsDir:$dir_of_tegonal_scripts"
+	local -ra dirs=("$scriptsDir" "$djangoDir" "$pwaDir")
+	local -r sourcePath="$scriptsDir:$dir_of_tegonal_scripts"
 	runShellcheck dirs "$sourcePath"
 
 	runShellcheckPullHooks "$scriptsDir/../.gt"
