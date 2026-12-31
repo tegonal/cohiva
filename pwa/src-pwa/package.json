@@ -17,7 +17,7 @@
     "workbox-strategies": "^7.4.1"
   },
   "resolutions": {
-    "glob": "^14.0.4",
+    "glob": "^15.0.0",
     "minimatch": "^11.0.1"
   }
 }
