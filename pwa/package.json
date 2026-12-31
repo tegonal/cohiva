@@ -75,7 +75,7 @@
   },
   "packageManager": "yarn@4.10.3",
   "resolutions": {
-    "glob": "^14.0.2",
+    "glob": "^15.0.0",
     "@intlify/shared": "^11.4.18",
     "@intlify/core-base": "^11.4.18",
     "source-map-js": "^1.2.2",
