@@ -36,15 +36,15 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/fs-extra": "^11.0.4",
-    "@types/node": "^25.0.8",
+    "@types/node": "^26.0.0",
     "@typescript-eslint/eslint-plugin": "^8.72.1",
     "@typescript-eslint/parser": "^8.72.1",
     "eslint": "^10.14.0",
     "eslint-plugin-perfectionist": "^5.13.0",
-    "globals": "^15.15.0",
+    "globals": "^17.0.0",
     "prettier": "^3.6.2",
     "tsx": "^4.23.15",
-    "typescript": "~5.9.3"
+    "typescript": "~6.0.0"
   },
   "packageManager": "yarn@4.10.3",
   "resolutions": {
