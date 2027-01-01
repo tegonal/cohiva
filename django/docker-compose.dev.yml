@@ -1,6 +1,6 @@
 services:
   mariadb:
-    image: mariadb:11.8
+    image: mariadb:13.1
     container_name: cohiva-dev-mariadb
     restart: unless-stopped
     environment:
