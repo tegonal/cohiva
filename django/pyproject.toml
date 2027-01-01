@@ -3,7 +3,7 @@ name = "cohiva"
 version = "1.6.0.dev0"
 description = "Cohiva is an open-source tool that facilitates administration and community-building of housing projects."
 readme = "README.md"
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.15,<3.16"
 dependencies = [
     "appy>=1.0.19",
     "caldav>=1.4.0",
@@ -23,7 +23,7 @@ dependencies = [
     "django-select2-forms>=3.1.0",
     "django-tables2>=2.7.5",
     "django-test-migrations>=1.5.0",
-    "django-unfold==0.78.1",
+    "django-unfold==0.111.0",
     "djangorestframework>=3.18.2",
     "gunicorn>=22.0.0",
     "html2text>=2025.4.15",
@@ -34,7 +34,7 @@ dependencies = [
     "mysqlclient>=2.2.7",
     "openpyxl>=3.1.5",
     "piecash>=1.2.1",
-    "plotly<6.1",
+    "plotly<6.10",
     "pycountry>=24.6.1",
     "pypdf>=6.21.4",
     "qrbill>=1.1.0",
@@ -45,7 +45,7 @@ dependencies = [
     "svglib>=2.5.0",
     "urllib3>=2.8.0",
     "vdirsyncer>=0.19.3",
-    "wagtail>=6.3,<7.1",
+    "wagtail>=7.4,<8",
     "wagtailmenus>=4.0.4",
     "whitenoise>=6.6.0",
     "sepa @ https://artifact-keeper.tegonal.com/api/v1/repositories/tgnl-pypi/download/sepa-0.5.4+mst1.dev1-py3-none-any.whl",
